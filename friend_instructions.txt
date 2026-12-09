@@ -1,0 +1,529 @@
+=====================================================================================
+ FRIEND'S LAPTOP - RUN THE WHOLE PROJECT FROM THE VS CODE TERMINAL (NO NOTEBOOK, NO APP)
+ Alzheimer's Disease Detection Using Spontaneous Speech
+ Target machine: Windows laptop with NVIDIA GeForce RTX 3050 Laptop GPU (6 GB)
+=====================================================================================
+
+HOW THIS WORKS
+--------------
+main.ipynb only calls functions from the src/ modules. Here you run the same calls,
+section by section, inside an IPython session in the VS Code terminal.
+- IPython is installed with requirements.txt (it comes with jupyter).
+- IPython lets you paste multi-line code blocks safely.
+- No new files are needed.
+
+Every figure, CSV, report and model is saved to the same folders the notebook uses:
+  results/ , models/ , features/
+
+Conventions in this file:
+  PS>   = type this in the VS Code terminal (PowerShell)
+  In[]: = paste this block into the IPython prompt (it starts with "In [1]:")
+After pasting a block into IPython, press Enter (sometimes twice) to run it.
+Lines starting with "#" are comments. You can paste them too; they do nothing.
+
+
+-------------------------------------------------------------------------------------
+STEP 0 - CHECKS BEFORE YOU START (one time)
+-------------------------------------------------------------------------------------
+1. Plug in the charger. A laptop GPU is much slower on battery.
+
+2. Stop Windows from sleeping during the long training run:
+   Settings -> System -> Power & battery -> Screen and sleep
+   -> set "When plugged in, put my device to sleep after" = Never.
+   Also set Power mode = "Best performance".
+
+3. Make sure the NVIDIA driver is installed. Open any terminal and run:
+     PS> nvidia-smi
+   You should see "NVIDIA GeForce RTX 3050 Laptop GPU" and a "CUDA Version" of 12.4 or
+   higher. If the command is not found or shows an old version, update the driver from
+   https://www.nvidia.com/Download/index.aspx (or with the GeForce Experience / NVIDIA App).
+
+4. Python 3.10, 3.11 or 3.12 (64-bit) must be installed. Check with:
+     PS> py --list
+   If it is missing, install Python 3.12 from https://www.python.org/downloads/windows/
+   and tick "Add python.exe to PATH" during installation.
+   (Python 3.13 also works with recent PyTorch, but 3.11/3.12 is the safest choice.)
+
+5. The project folder on her laptop must contain at least:
+     2_alzheimer_s_Dementia\     (dataset: metadata.csv, train_labels.csv, test_labels.csv,
+                                  train_audios\, test_audios\)
+     src\                        (the 9 Python modules)
+     requirements.txt
+   Optional but strongly recommended:
+     features\  with features_mfcc.csv, features_plp.csv, features_mfcc_plp.csv,
+                sequences_mfcc.npz, sequences_plp.npz and extraction_report.json.
+   If features\ is present and complete, feature extraction (the slowest CPU step) is
+   skipped. Old results\ and models\ folders from the Colab run can stay; the code
+   detects old results and replaces them automatically.
+
+
+-------------------------------------------------------------------------------------
+STEP 1 - OPEN THE PROJECT IN VS CODE
+-------------------------------------------------------------------------------------
+1. Open VS Code -> File -> Open Folder... -> select the project folder
+   (the folder that contains requirements.txt, src and 2_alzheimer_s_Dementia).
+   If VS Code asks "Do you trust the authors?", click "Yes, I trust the authors".
+
+2. Open a terminal: Terminal -> New Terminal (or Ctrl + `).
+   It should be PowerShell and its path should be the project folder, for example:
+     PS C:\Users\<name>\Desktop\Project - ML>
+   If it is not in the project folder, go there (keep the quotes; the path has spaces):
+     PS> cd "C:\full\path\to\Project - ML"
+
+3. Check that you are in the right place:
+     PS> dir
+   You must see requirements.txt, src and 2_alzheimer_s_Dementia in the list.
+
+
+-------------------------------------------------------------------------------------
+STEP 2 - CREATE AND ACTIVATE A VIRTUAL ENVIRONMENT (one time)
+-------------------------------------------------------------------------------------
+1. Create the environment. It is stored in a .venv folder inside the project:
+     PS> py -3.12 -m venv .venv
+   (Use -3.11 or -3.10 instead if that is the version she has.)
+
+2. Allow PowerShell to run the activation script. This only affects this terminal window
+   and needs no admin rights:
+     PS> Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+3. Activate the environment:
+     PS> .\.venv\Scripts\Activate.ps1
+   The prompt now starts with (.venv). From here on, "python" and "pip" mean the
+   environment's versions.
+
+4. Upgrade pip:
+     PS> python -m pip install --upgrade pip
+
+IMPORTANT: every time you open a NEW terminal later, repeat 2.2 and 2.3 (Set-ExecutionPolicy
+and Activate.ps1) before running anything.
+
+
+-------------------------------------------------------------------------------------
+STEP 3 - INSTALL THE PACKAGES (one time, about 3 GB download)
+-------------------------------------------------------------------------------------
+1. Install PyTorch with GPU (CUDA) support FIRST. A plain "pip install torch" on Windows
+   installs a CPU-only build.
+     PS> pip install torch --index-url https://download.pytorch.org/whl/cu124
+   (If nvidia-smi showed CUDA Version 12.6 or newer you may use .../whl/cu126 instead.
+    Either works with the RTX 3050.)
+
+2. Install everything else from requirements.txt. torch is already installed, so pip keeps
+   the GPU build:
+     PS> pip install -r requirements.txt
+
+3. Check that PyTorch sees the GPU:
+     PS> python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NO GPU')"
+   Expected output similar to:  2.6.0+cu124 True NVIDIA GeForce RTX 3050 Laptop GPU
+   If it prints False, the CPU build is installed. Fix it with:
+     PS> pip uninstall -y torch
+     PS> pip install torch --index-url https://download.pytorch.org/whl/cu124
+
+4. Check that the audio and Praat libraries work:
+     PS> python -c "import soundfile, librosa, parselmouth, xgboost, shap, lime; print('soundfile', soundfile.__libsndfile_version__, '| librosa', librosa.__version__, '| all imports OK')"
+   The libsndfile version should be 1.1.0 or higher (needed to read MP3 files).
+
+5. Optional, only if MP3 loading fails later: install FFmpeg, which librosa uses as a
+   fallback decoder:
+     PS> winget install --id Gyan.FFmpeg -e
+   Then close and reopen VS Code.
+
+
+-------------------------------------------------------------------------------------
+STEP 4 - START IPYTHON
+-------------------------------------------------------------------------------------
+With (.venv) active and the terminal inside the project folder:
+     PS> python -m IPython
+
+You now see the prompt  In [1]:
+Paste each block below in order and wait for it to finish before pasting the next.
+- To stop a running block: press Ctrl + C.
+- To leave IPython at the very end: type  exit  and press Enter.
+
+If IPython is closed or VS Code is restarted in the middle:
+  - activate .venv again (Step 2.2 and 2.3) and run  python -m IPython
+  - paste BLOCK A (session setup) again
+  - continue with the section where you stopped
+Every section reloads what it needs from disk, so nothing is lost.
+
+
+-------------------------------------------------------------------------------------
+BLOCK A - SESSION SETUP  (= notebook Section 1)   [run again in every new IPython session]
+-------------------------------------------------------------------------------------
+In[]:
+import os, sys, time, shutil
+import matplotlib
+matplotlib.use("Agg")      # save figures to files only; no pop-up windows
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+PROJECT_ROOT = os.path.abspath(".")
+sys.path.insert(0, os.path.join(PROJECT_ROOT, "src"))
+import audio_preprocessing, data_analysis, evaluation, explainability, feature_analysis
+import feature_extraction, models, training, utils
+from utils import CLASS_NAMES, RANDOM_STATE, ProjectPaths
+pd.set_option("display.max_columns", 50)
+pd.set_option("display.width", 200)
+paths = ProjectPaths(PROJECT_ROOT)        # dataset = <project root>/2_alzheimer_s_Dementia
+paths.check_dataset()
+paths.create_output_dirs()
+utils.set_seed(RANDOM_STATE)
+device = utils.get_device()
+print("Project root:", PROJECT_ROOT)
+print("Device:", device)
+
+Expected: the device line says "cuda" and the RTX 3050 is named. If it says "cpu", go back
+to Step 3.3. Everything still runs on the CPU, but the deep models will be very slow.
+
+
+-------------------------------------------------------------------------------------
+BLOCK B - DATASET INSPECTION  (= Section 2)
+-------------------------------------------------------------------------------------
+In[]:
+metadata = utils.load_dataset_table(paths)
+print(metadata.head())
+for split_name, folder in paths.audio_dirs.items():
+    files = sorted(folder.iterdir())
+    print(f"{split_name:5s}: {len(files)} files, e.g. {[f.name for f in files[:5]]}")
+
+integrity = utils.check_dataset_integrity(metadata, paths)
+print(pd.crosstab(metadata["original_diagnosis"], metadata["final_diagnosis"].fillna("UNMAPPED")))
+final_classes = sorted(metadata["final_diagnosis"].dropna().unique())
+assert set(final_classes) <= set(CLASS_NAMES), final_classes
+print("Final classes:", final_classes)
+
+Expected: 1,646 train and 412 test audio files. Control -> CONTROL, MCI -> MCI, and
+ProbableAD / AD / PPA -> ADRD.
+
+
+-------------------------------------------------------------------------------------
+BLOCK C - DATASET EXPLORATION  (= Section 3)
+-------------------------------------------------------------------------------------
+In[]:
+data_analysis.run_dataset_exploration(metadata, paths.dataset_analysis_dir)
+plt.close("all")
+print(data_analysis.missing_value_table(metadata))
+print(data_analysis.demographics_by_class(metadata))
+print(pd.crosstab(metadata["corpus"], metadata["final_diagnosis"]))
+
+Figures are saved in results\dataset_analysis\ (open them from the VS Code Explorer).
+
+
+-------------------------------------------------------------------------------------
+BLOCK D - DATASET SPLITTING  (= Section 4)
+-------------------------------------------------------------------------------------
+The existing split file is reused, so the train / validation / test partitions stay exactly
+the same as in the Colab run. A new split (same random_state = 42, same result) is only
+created if the file is missing. Audio paths are updated for this laptop automatically.
+
+In[]:
+if paths.split_table_csv.exists():
+    split_table = utils.load_split_table(paths)
+    print("Existing split table loaded:", paths.split_table_csv)
+else:
+    split_table = utils.create_data_splits(metadata, validation_fraction=0.15, group_column="uid")
+    utils.save_split_table(split_table, paths)
+    split_table = utils.load_split_table(paths)
+
+print("Recordings without an audio file:", int(split_table["audio_path"].isna().sum()))
+data_analysis.plot_class_distribution(split_table, paths.dataset_analysis_dir / "class_distribution.png")
+plt.close("all")
+data_analysis.write_dataset_summary(metadata, integrity, split_table, paths.dataset_analysis_dir / "dataset_summary.md")
+print(utils.split_summary(split_table))
+
+Expected: train 1411 / val 235 / test 412, and 0 recordings without an audio file.
+
+
+-------------------------------------------------------------------------------------
+BLOCK E - AUDIO PREPROCESSING PREVIEW  (= Section 5)
+-------------------------------------------------------------------------------------
+This only makes figures. Preprocessing for all files runs inside feature extraction.
+Running this block is also a good test that MP3 loading works on this laptop.
+
+In[]:
+split_table = utils.load_split_table(paths)
+print(audio_preprocessing.PREPROCESSING_CONFIG)
+preview_uid = split_table.loc[split_table["split_set"] == "train", "uid"].sort_values().iloc[0]
+preview_path = split_table.set_index("uid").loc[preview_uid, "audio_path"]
+start = time.time()
+preview = audio_preprocessing.preprocess_audio(preview_path)
+print(f"Preview UID {preview_uid}: {time.time() - start:.2f} s, "
+      f"noise reduction applied = {preview['noise_reduction_applied']}, "
+      f"speech segments = {len(preview['speech_segments'])}")
+audio_preprocessing.plot_preprocessing_stages(preview_path, preview_uid,
+    paths.preprocessing_dir / f"preview_{preview_uid}.png", result=preview)
+plt.close("all")
+
+If this fails with an audio/decoding error, do Step 3.5 (install FFmpeg) and try again.
+(The final preprocessing figures for the explained samples are made in BLOCK K.)
+
+
+-------------------------------------------------------------------------------------
+BLOCK F - FEATURE EXTRACTION  (= Section 6)
+-------------------------------------------------------------------------------------
+- If features\ already contains the cached files, this finishes in seconds
+  ("Cached features found - skipping extraction").
+- If not, all 2,058 recordings are processed on the CPU. This took about 35 minutes on
+  Colab and may take 30-90 minutes on the laptop.
+- Progress is checkpointed every 200 files. If it is interrupted, run the block again and
+  it resumes. Leave FORCE_REEXTRACT = False.
+
+In[]:
+FORCE_REEXTRACT = False
+split_table = utils.load_split_table(paths)
+extraction_report = feature_extraction.extract_all_features(split_table, paths, force=FORCE_REEXTRACT)
+feature_extraction.print_extraction_report(extraction_report)
+features_combined = feature_extraction.load_feature_set(paths, "MFCC+PLP")
+print("Feature table shape:", features_combined.shape)
+
+Expected: 2058 recordings processed, 0 failed, feature sets MFCC 48 / PLP 48 / MFCC+PLP 74,
+feature table shape (2058, 75).
+
+
+-------------------------------------------------------------------------------------
+BLOCK G - FEATURE ANALYSIS: CORRELATION, PCA, LDA  (= Section 7)
+-------------------------------------------------------------------------------------
+In[]:
+split_table = utils.load_split_table(paths)
+extraction_report = feature_extraction.load_extraction_report(paths)
+for feature_set in utils.FEATURE_SETS:
+    table = feature_extraction.load_feature_set(paths, feature_set)
+    print(f"{feature_set:9s}: {table.shape[1] - 1} acoustic features, {int(table.isna().sum().sum())} missing values")
+
+correlation_summary = feature_analysis.plot_correlation_heatmaps(paths, split_table, paths.feature_analysis_dir)
+separability = feature_analysis.run_pca_lda_analysis(paths, split_table, paths.feature_analysis_dir)
+plt.close("all")
+print(separability["pca_components"])
+print(separability["lda_scores"])
+feature_analysis.write_feature_analysis_report(paths.feature_analysis_dir / "feature_analysis.md",
+                                               extraction_report, correlation_summary, separability)
+
+Outputs: results\feature_analysis\ (correlation_*.png, pca_*.png, lda_projection.png,
+feature_analysis.md).
+
+
+-------------------------------------------------------------------------------------
+BLOCK H - MODEL TRAINING: 8 MODELS x 3 FEATURE SETS = 24 CONFIGURATIONS  (= Section 8)
+-------------------------------------------------------------------------------------
+This is the longest step, probably about 1.5-4 hours in total on the RTX 3050. Most of
+the time goes to the CNN-LSTM and CNN-BiLSTM-Attention models.
+- The first time you run it, it prints "Removing ... outdated rows". This means the old
+  Colab results (7 models, TempoBoostNet) were found and will be replaced. This is expected.
+- Finished configurations are saved immediately. If something stops (Ctrl+C, crash,
+  shutdown), run BLOCK A again and then this block again: it skips everything that is
+  already finished. Leave FORCE_RETRAIN = False.
+- GPU memory: batch size 16 needs roughly 1 GB, which is fine on 6 GB. If you get
+  "CUDA out of memory", reduce it with BATCH_SIZE = 8 below and run the block again.
+- You can watch the GPU in a SECOND terminal with:  PS> nvidia-smi -l 5
+
+H.1 - settings (run first):
+In[]:
+split_table = utils.load_split_table(paths)
+FORCE_RETRAIN = False
+BATCH_SIZE = 16            # change to 8 if you get "CUDA out of memory"
+training.DEEP_LEARNING_CONFIG["batch_size"] = BATCH_SIZE
+print("Device:", device)
+print("Models:", models.MODEL_NAMES)
+print("Deep learning config:", training.DEEP_LEARNING_CONFIG)
+for model_name, grid in models.TUNING_GRIDS.items():
+    print(f"  {model_name:20s}: {grid}")
+
+
+H.2 - all eight models with MFCC features:
+In[]:
+training.run_all_experiments(split_table, paths, device, feature_sets=["MFCC"], force_retrain=FORCE_RETRAIN)
+
+H.3 - all eight models with PLP features:
+In[]:
+training.run_all_experiments(split_table, paths, device, feature_sets=["PLP"], force_retrain=FORCE_RETRAIN)
+
+H.4 - all eight models with MFCC + PLP features:
+In[]:
+training.run_all_experiments(split_table, paths, device, feature_sets=["MFCC+PLP"], force_retrain=FORCE_RETRAIN)
+
+H.5 - check that all 24 configurations are present:
+In[]:
+training_summary = pd.read_csv(paths.training_summary_csv)
+print(training_summary.sort_values(["feature_set", "val_macro_f1"], ascending=[True, False]).to_string())
+print("Configurations trained:", len(training_summary))
+
+Expected: "Configurations trained: 24". If it is lower, run H.2-H.4 again; finished
+configurations are skipped.
+
+
+-------------------------------------------------------------------------------------
+BLOCK I - MODEL EVALUATION ON THE TEST SET  (= Section 9)
+-------------------------------------------------------------------------------------
+I.1 - metrics, per-class reports and figures:
+In[]:
+split_table = utils.load_split_table(paths)
+predictions = pd.read_csv(paths.predictions_csv, dtype={"uid": str})
+training_summary = pd.read_csv(paths.training_summary_csv)
+results = evaluation.evaluate_all(predictions, training_summary)
+evaluation.save_model_results(results, paths)
+print(results[["feature_set", "model", "val_macro_f1", "test_accuracy", "test_precision_macro",
+               "test_recall_macro", "test_f1_weighted", "test_macro_f1", "test_roc_auc_macro",
+               "test_balanced_accuracy"]].round(4).to_string())
+best_per_set = evaluation.best_configurations(results, per_feature_set=True, top_k=1)
+for _, row in best_per_set.iterrows():
+    print(f"\n{row['feature_set']} + {row['model']} (validation Macro-F1 {row['val_macro_f1']:.4f})")
+    print(evaluation.classification_report_table(predictions, row["feature_set"], row["model"]).round(4))
+
+evaluation.plot_model_comparison(results, paths.evaluation_dir / "model_comparison.png")
+evaluation.plot_confusion_matrices(predictions, paths.evaluation_dir / "confusion_matrices.png")
+selected = list(zip(best_per_set["feature_set"], best_per_set["model"]))
+evaluation.plot_roc_curves(predictions, selected, paths.evaluation_dir / "roc_curves.png")
+histories = utils.load_json(paths.training_histories_json, default={})
+evaluation.plot_training_curves(histories, paths.evaluation_dir / "training_curves.png")
+plt.close("all")
+
+
+I.2 - optional language ablation (only a few minutes, classical models only). Set
+RUN_LANGUAGE_ABLATION = False to skip it:
+In[]:
+RUN_LANGUAGE_ABLATION = True
+ablation = training.run_language_ablation(split_table, paths, results) if RUN_LANGUAGE_ABLATION else None
+if ablation is not None:
+    print(ablation.round(4).to_string())
+
+
+I.3 - write the classification report:
+In[]:
+extraction_report = feature_extraction.load_extraction_report(paths)
+evaluation.write_classification_report(paths, results, predictions, split_table, extraction_report, ablation)
+
+Outputs: results\model_results.csv, results\classification_report.md (open it in VS Code
+and press Ctrl+Shift+V for the formatted preview), and the figures in results\evaluation\.
+
+
+-------------------------------------------------------------------------------------
+BLOCK J - DIMENSIONALITY REDUCTION WITH PCA  (= Section 10)
+-------------------------------------------------------------------------------------
+This retrains the top 2 models of each feature set with PCA keeping 90 / 95 / 99 % of the
+variance. It takes a few minutes for classical models, but can take 1 hour or more if a
+deep model is among the top 2.
+
+In[]:
+split_table = utils.load_split_table(paths)
+results = pd.read_csv(paths.model_results_csv)
+dimensionality = feature_analysis.run_dimensionality_experiments(paths, split_table, results, device, top_k=2)
+print(dimensionality.round(4).to_string())
+feature_analysis.plot_dimensionality_comparison(dimensionality, paths.feature_analysis_dir / "dimensionality_comparison.png")
+plt.close("all")
+feature_analysis.append_dimensionality_section(paths.feature_analysis_dir / "feature_analysis.md", dimensionality)
+
+
+-------------------------------------------------------------------------------------
+BLOCK K - EXPLAINABILITY: SHAP AND LIME  (= Section 11)
+-------------------------------------------------------------------------------------
+This explains the best classical model (chosen by validation Macro-F1) for 2-3 test samples.
+It also saves their preprocessing figures and cleaned WAV files. It takes a few minutes
+(longer if the best classical model is SVM, Logistic Regression or Stacking).
+
+In[]:
+split_table = utils.load_split_table(paths)
+results = pd.read_csv(paths.model_results_csv)
+predictions = pd.read_csv(paths.predictions_csv, dtype={"uid": str})
+samples = explainability.run_explainability(paths, split_table, results, predictions)
+explainability.save_sample_preprocessing_figures(paths, samples, split_table)
+plt.close("all")
+for sample in samples:
+    print(sample["uid"], "-", sample["role"])
+
+Outputs: results\explainability\ (shap_*.png, lime_*.png, explainability_report.md),
+results\preprocessing\ (preprocessing_<uid>.png and <uid>_cleaned.wav),
+results\sample_registry.json.
+
+
+-------------------------------------------------------------------------------------
+BLOCK L - SAVE FINAL MODELS  (= Section 12)
+-------------------------------------------------------------------------------------
+This keeps only the essential models in models\: the best model of each feature set and
+the best classical model. It writes models\model_registry.json, deletes the temporary
+folder models\_tmp, and removes old model folders from the Colab run that are no longer
+selected.
+
+In[]:
+results = pd.read_csv(paths.model_results_csv)
+registry = training.finalize_models(paths, results)
+for entry in registry["models"]:
+    artifacts = training.load_model_artifacts(paths.root / entry["model_path"])
+    print(f"{entry['feature_extraction_method']:9s} + {entry['model_name']:22s} roles={entry['roles']} "
+          f"val Macro-F1={entry['validation_macro_f1']:.4f} -> {entry['model_path']} (loaded OK)")
+
+print("Class mapping:", registry["class_label_mapping"])
+
+IMPORTANT: run BLOCK J and BLOCK K BEFORE this block. They use the temporary models that
+this block deletes.
+
+
+-------------------------------------------------------------------------------------
+BLOCK M - FINAL SUMMARY  (= Section 13)
+-------------------------------------------------------------------------------------
+In[]:
+results = pd.read_csv(paths.model_results_csv)
+overall = evaluation.best_configurations(results, per_feature_set=False, top_k=1).iloc[0]
+print(f"Best configuration (validation Macro-F1): {overall['feature_set']} + {overall['model']}")
+print(f"  validation Macro-F1 : {overall['val_macro_f1']:.4f}")
+for metric in ["test_accuracy", "test_macro_f1", "test_roc_auc_macro", "test_balanced_accuracy"]:
+    print(f"  {metric:22s}: {overall[metric]:.4f}")
+
+print(results.sort_values("val_macro_f1", ascending=False)[
+    ["feature_set", "model", "val_macro_f1", "test_accuracy", "test_macro_f1", "test_roc_auc_macro"]].round(4).to_string())
+report = paths.classification_report_md.read_text(encoding="utf-8")
+print(report[report.find("## Comparison and interpretation"):])
+print("Saved outputs:")
+for folder in [paths.results_dir, paths.models_dir]:
+    for file in sorted(folder.rglob("*")):
+        if file.is_file():
+            print("  ", file.relative_to(paths.root))
+
+
+Finished. Type  exit  to leave IPython, and  deactivate  to leave the virtual environment.
+
+
+-------------------------------------------------------------------------------------
+WHERE TO FIND THE RESULTS
+-------------------------------------------------------------------------------------
+results\classification_report.md                 main report (all 24 configurations, best model)
+results\model_results.csv                        every metric for every configuration
+results\evaluation\                              confusion matrices, ROC curves, model comparison,
+                                                 training curves, predictions.csv, training_summary.csv
+results\feature_analysis\                        correlation, PCA, LDA, dimensionality results
+results\explainability\                          SHAP and LIME figures + explainability_report.md
+results\dataset_analysis\ , results\preprocessing\
+models\model_registry.json + models\<feature set>__<model>\   saved final models
+
+
+-------------------------------------------------------------------------------------
+TROUBLESHOOTING
+-------------------------------------------------------------------------------------
+"Activate.ps1 cannot be loaded because running scripts is disabled"
+    -> run  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass  and activate again.
+
+"py is not recognized"
+    -> Python is not installed or not on PATH; see Step 0.4. You can also use the full
+       path, e.g.  & "C:\Users\<name>\AppData\Local\Programs\Python\Python312\python.exe" -m venv .venv
+
+The device line says "cpu"
+    -> the CPU build of PyTorch is installed or the driver is too old; see Step 0.3 and Step 3.3.
+
+"CUDA out of memory"
+    -> close other GPU programs (games, browsers with many video tabs), set BATCH_SIZE = 8 in
+       H.1, run H.1 and the failed H block again.
+
+"ModuleNotFoundError: No module named 'utils'" (or another src module)
+    -> IPython was not started from the project folder. Type exit, then  cd "<project folder>",
+       then  python -m IPython  and run BLOCK A again.
+
+"FileNotFoundError ... Run Section X first"
+    -> a block was skipped; run the blocks in order (A, B, C, ...).
+
+Audio / MP3 loading errors
+    -> do Step 3.5 (FFmpeg), restart VS Code, activate .venv, start IPython and run BLOCK A.
+
+A pasted block does nothing / shows "...:" prompts
+    -> press Enter once more. IPython is waiting for the end of the block.
+
+The laptop went to sleep during training
+    -> run BLOCK A, then BLOCK H again. Finished configurations are skipped automatically.
+=====================================================================================

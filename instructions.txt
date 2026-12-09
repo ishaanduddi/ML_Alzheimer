@@ -1,0 +1,170 @@
+===============================================================================
+ ALZHEIMER'S DISEASE DETECTION USING SPONTANEOUS SPEECH - HOW TO RUN THE PROJECT
+===============================================================================
+
+Project folder layout (relevant parts):
+
+    Project - ML/
+        2_alzheimer_s_Dementia/   <- dataset supplied by faculty (never modified)
+        main.ipynb                <- the ONLY notebook; runs the whole project
+        app.py                    <- Streamlit demo
+        requirements.txt
+        src/                      <- Python modules used by the notebook
+        features/  models/  results/   <- created/filled when the notebook runs
+
+Everything is controlled from main.ipynb. Run it from top to bottom the first
+time. The notebook prints the device it uses (GPU name or CPU).
+
+
+-------------------------------------------------------------------------------
+ 1. GOOGLE COLAB (NVIDIA T4 GPU)
+-------------------------------------------------------------------------------
+
+1.1  Copy the project to Google Drive
+     - Open https://drive.google.com
+     - Upload the whole "Project - ML" folder (including 2_alzheimer_s_Dementia)
+       into "My Drive". The result should be:
+           My Drive/Project - ML/main.ipynb
+           My Drive/Project - ML/2_alzheimer_s_Dementia/...
+     - Uploading about 2,000 MP3 files can take a while. Uploading a ZIP and
+       unzipping it in Colab is faster (see 1.6).
+
+1.2  Open the notebook
+     - In Drive, double-click main.ipynb -> "Open with Google Colaboratory".
+
+1.3  Select a GPU
+     - Menu: Runtime -> Change runtime type -> Hardware accelerator: T4 GPU -> Save.
+
+1.4  Set the project path (only if your folder is somewhere else)
+     - In the first code cell of Section 1 change:
+           COLAB_PROJECT_ROOT = "/content/drive/MyDrive/Project - ML"
+       e.g. to "/content/drive/MyDrive/ML/Project - ML" if you used a subfolder.
+
+1.5  Run the notebook
+     - Menu: Runtime -> Run all   (or run the cells one by one with Shift+Enter)
+     - When asked, allow access to Google Drive (this mounts Drive).
+     - Section 1 installs the dependencies with:
+           %pip install -q -r requirements.txt   # installs all project dependencies inside Colab
+     - Section 1 also copies the dataset to the Colab disk once per session
+       (COPY_DATASET_TO_COLAB_DISK = True) because reading audio directly from
+       Drive is slow. Outputs are still written to the Drive project folder.
+
+1.6  Useful Colab cell commands (type them in a new code cell)
+     from google.colab import drive; drive.mount('/content/drive')   # mounts Google Drive manually
+     !nvidia-smi                                                     # shows the GPU and its memory use
+     %cd "/content/drive/MyDrive/Project - ML"                       # moves into the project folder
+     !unzip -q "/content/drive/MyDrive/Project - ML.zip" -d "/content/drive/MyDrive/"   # unzips an uploaded project ZIP
+     !pip install -r requirements.txt                                # installs all project dependencies
+
+
+-------------------------------------------------------------------------------
+ 2. LOCAL WINDOWS PC (NVIDIA RTX 4060, 8 GB) - Windows PowerShell
+-------------------------------------------------------------------------------
+
+2.1  Requirements: Python 3.10 - 3.12 and an up-to-date NVIDIA driver.
+
+2.2  Open PowerShell in the project folder
+     cd "C:\Laavya\AMRITA CLG\SEMESTER 5\Project - ML"      # moves into the project folder
+
+2.3  Create and activate a virtual environment (recommended)
+     python -m venv .venv                                  # creates an isolated Python environment in .venv
+     .\.venv\Scripts\Activate.ps1                          # activates it (the prompt shows (.venv))
+     # If activation is blocked:
+     Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # allows local activation scripts (run once)
+
+     (Anaconda users can instead run:)
+     conda create -n speech-ad python=3.11 -y              # creates a conda environment
+     conda activate speech-ad                              # activates it
+
+2.4  Install PyTorch WITH CUDA first (the default pip wheel on Windows is CPU-only)
+     pip install torch --index-url https://download.pytorch.org/whl/cu124   # installs the CUDA 12.4 build of PyTorch
+     (Check https://pytorch.org/get-started/locally/ for the current command
+      if this CUDA version is not supported by your driver.)
+
+2.5  Install the remaining dependencies
+     pip install -r requirements.txt                       # installs all project dependencies
+
+2.6  Check that the GPU is visible
+     nvidia-smi                                                               # shows the RTX 4060 and driver version
+     python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"   # prints True and the GPU name
+
+2.7  Start Jupyter and run the notebook
+     jupyter notebook main.ipynb                           # opens the notebook in the browser
+     (or open main.ipynb in VS Code and select the .venv kernel)
+     Run all cells (Kernel -> Restart & Run All). Locally the notebook uses
+     the folder that contains main.ipynb as the project root automatically.
+
+2.8  8 GB VRAM: the default batch sizes (16 for CNN models, 32 for TempoBoostNet)
+     fit comfortably. If you ever see "CUDA out of memory", lower
+     "batch_size" in training.DEEP_LEARNING_CONFIG / TEMPOBOOSTNET_CONFIG
+     (Section 8 prints both configurations).
+
+
+-------------------------------------------------------------------------------
+ 3. RUNNING ON CPU ONLY (no NVIDIA GPU)
+-------------------------------------------------------------------------------
+     pip install torch                                     # installs the normal (CPU) PyTorch build
+     pip install -r requirements.txt                       # installs all project dependencies
+     The notebook detects that no GPU is available and prints
+     "No CUDA GPU detected - using CPU". Nothing else needs to change.
+     Classical models are fast on CPU; the three sequence models (Section 8)
+     will take considerably longer (expect hours instead of minutes for all
+     nine sequence-model trainings). In Colab you can also choose
+     Runtime -> Change runtime type -> CPU.
+
+
+-------------------------------------------------------------------------------
+ 4. RUNNING INDIVIDUAL SECTIONS
+-------------------------------------------------------------------------------
+     - Always run Section 1 first (paths, imports, device).
+     - Each later section reloads what it needs from disk, so after one full
+       run you can re-run any section on its own, e.g. only Section 9 to
+       regenerate the report, or only Section 11 for new explanation plots.
+     - Dependencies between sections (first run):
+         Section 4  needs Section 2           (creates results/dataset_analysis/data_splits.csv)
+         Section 6  needs Section 4           (creates the feature cache in features/)
+         Section 7  needs Section 6
+         Section 8  needs Section 6           (trains the 21 configurations)
+         Section 9  needs Section 8           (creates results/model_results.csv)
+         Sections 10, 11, 12 need Section 9
+         Section 13 needs Sections 9 and 12
+
+
+-------------------------------------------------------------------------------
+ 5. REUSING CACHED FEATURES AND MODELS
+-------------------------------------------------------------------------------
+     - Feature extraction (Section 6) saves its results in features/.
+       If these files exist, the section finishes immediately.
+       To extract again set   FORCE_REEXTRACT = True   in Section 6.
+     - If Colab disconnects during extraction, just run Section 1 and Section 6
+       again: extraction resumes from features/_extraction_progress.pkl.
+     - Training (Section 8) skips configurations already listed in
+       results/evaluation/training_summary.csv. To retrain everything set
+       FORCE_RETRAIN = True. To retrain one configuration call e.g.
+           training.run_all_experiments(split_table, paths, device, feature_sets=["PLP"],
+                                        model_names=["SVM"], force_retrain=True)
+     - To start completely fresh, delete the features/, models/ and results/
+       folders (never delete 2_alzheimer_s_Dementia/).
+
+
+-------------------------------------------------------------------------------
+ 6. STREAMLIT APPLICATION
+-------------------------------------------------------------------------------
+     The app needs models/model_registry.json, so run the notebook up to
+     Section 12 first.
+
+     Windows PowerShell:
+     cd "C:\Laavya\AMRITA CLG\SEMESTER 5\Project - ML"     # moves into the project folder
+     .\.venv\Scripts\Activate.ps1                          # activates the environment (if you created one)
+     streamlit run app.py                                  # starts the app at http://localhost:8501
+
+     Google Colab (in a code cell):
+     %cd "/content/drive/MyDrive/Project - ML"             # moves into the project folder
+     !streamlit run app.py --server.port 8501 &>/content/streamlit.log &   # starts the app in the background
+     from google.colab.output import eval_js; print(eval_js("google.colab.kernel.proxyPort(8501)"))   # prints a link that opens the app
+
+     In the app: choose a model in the sidebar, type a UID (the file name
+     without ".mp3", e.g. one of the UIDs listed in results/sample_registry.json)
+     and click "Analyse recording".
+
+     The app is an academic research prototype and NOT a clinical diagnostic tool.

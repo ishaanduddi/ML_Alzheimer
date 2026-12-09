@@ -1,0 +1,29 @@
+# Core scientific stack
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+matplotlib>=3.8
+seaborn>=0.13
+scikit-learn>=1.4
+joblib>=1.3
+tqdm>=4.66
+
+# Audio processing (soundfile >= 0.12 decodes MP3 through libsndfile; librosa falls back to audioread/ffmpeg)
+librosa>=0.10.2
+soundfile>=0.12.1
+praat-parselmouth>=0.4.5      # Praat: pitch, jitter, shimmer, HNR
+# PLP is implemented in src/feature_extraction.py with NumPy, so no extra PLP library is needed.
+
+# Machine learning / deep learning
+xgboost>=2.1.4
+torch>=2.2                    # on Windows with an NVIDIA GPU install the CUDA build first (see instructions.txt)
+
+# Explainability
+shap>=0.46
+lime>=0.2.0.1
+
+# Application, notebook and Parquet support
+streamlit>=1.32
+jupyter>=1.0
+ipykernel>=6.29
+pyarrow>=15.0                 # optional Parquet support for pandas (features are saved as CSV)
