@@ -21,7 +21,7 @@ from models import CLASSICAL_MODELS, DEEP_MODELS, HYBRID_MODELS, MODEL_NAMES, SE
 from utils import (AUXILIARY_FEATURE_COUNT, CLASS_COLORS, CLASS_KEYS, CLASS_NAMES, FEATURE_SET_CODES,
                    FEATURE_SET_COLORS, FEATURE_SET_LABELS, FEATURE_SETS, MODEL_INPUT_COUNTS, PROBABILITY_COLUMNS,
                    SEQUENCE_DIMS, SPECTRAL_FEATURE_COUNTS, apply_paper_style, dataframe_to_markdown,
-                   figure_output_dir, file_name_part, map_diagnosis, split_summary)
+                   figure_output_dir, file_name_part, map_diagnosis, save_figure, split_summary)
 
 LABELS = list(range(len(CLASS_NAMES)))      # [0, 1, 2] = CONTROL, MCI, ADRD
 apply_paper_style()

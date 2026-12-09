@@ -1,5 +1,5 @@
 # Dataset Summary
-_Generated: 2026-12-09 09:02_
+_Generated: 2026-12-09 15:08_
 
 ## Overview
 - Total recordings: **2058**
@@ -85,11 +85,11 @@ Some corpora contain only one class, so corpus is strongly related to the diagno
 race, handedness and education have many missing values and are excluded from the model inputs.
 
 ## Train / validation / test partitions
-Strategy: official test set kept; validation taken from official training set
+Strategy: see the notebook split section
 
 | partition | recordings | CONTROL | MCI | ADRD |
 | --- | --- | --- | --- | --- |
-| train | 1411 | 776 (55.0%) | 184 (13.0%) | 451 (32.0%) |
-| val | 235 | 135 (57.4%) | 33 (14.0%) | 67 (28.5%) |
+| train | 1411 | 781 (55.4%) | 186 (13.2%) | 444 (31.5%) |
+| val | 235 | 130 (55.3%) | 31 (13.2%) | 74 (31.5%) |
 | test | 412 | 229 (55.6%) | 51 (12.4%) | 132 (32.0%) |
 | total | 2058 | 1140 (55.4%) | 268 (13.0%) | 650 (31.6%) |

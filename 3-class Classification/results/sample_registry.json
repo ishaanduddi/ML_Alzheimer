@@ -4,103 +4,103 @@
       "uid": "bvdl",
       "category": "correct_CONTROL",
       "role": "correctly classified CONTROL",
-      "selected_with_model": "MFCC + SVM",
-      "feature_set": "MFCC",
-      "model": "SVM",
+      "selected_with_model": "MFCC+PLP + Stacking",
+      "feature_set": "MFCC+PLP",
+      "model": "Stacking",
       "true_class": "CONTROL",
       "predicted_class": "CONTROL",
       "correct": true,
       "probabilities": {
-        "CONTROL": 0.9182663876880688,
-        "MCI": 0.0035742181938346,
-        "ADRD": 0.0781593941180968
+        "CONTROL": 0.7069107316283908,
+        "MCI": 0.0794845084370898,
+        "ADRD": 0.2136047599345194
       },
-      "confidence": 0.9182663876880688
+      "confidence": 0.7069107316283908
     },
     {
       "uid": "uvnq",
       "category": "misclassified_CONTROL",
       "role": "misclassified CONTROL (predicted MCI or ADRD)",
-      "selected_with_model": "MFCC + SVM",
-      "feature_set": "MFCC",
-      "model": "SVM",
+      "selected_with_model": "MFCC+PLP + Stacking",
+      "feature_set": "MFCC+PLP",
+      "model": "Stacking",
       "true_class": "CONTROL",
       "predicted_class": "MCI",
       "correct": false,
       "probabilities": {
-        "CONTROL": 0.1129250998971738,
-        "MCI": 0.8095922307002926,
-        "ADRD": 0.0774826694025335
+        "CONTROL": 0.01906742616227986,
+        "MCI": 0.9708856730480291,
+        "ADRD": 0.01004690078969098
       },
-      "confidence": 0.8095922307002926
+      "confidence": 0.9708856730480291
     },
     {
-      "uid": "fwwx",
+      "uid": "aikh",
       "category": "correct_MCI",
       "role": "correctly classified MCI",
-      "selected_with_model": "MFCC + SVM",
-      "feature_set": "MFCC",
-      "model": "SVM",
+      "selected_with_model": "MFCC+PLP + Stacking",
+      "feature_set": "MFCC+PLP",
+      "model": "Stacking",
       "true_class": "MCI",
       "predicted_class": "MCI",
       "correct": true,
       "probabilities": {
-        "CONTROL": 0.0848632040800728,
-        "MCI": 0.8924172792067384,
-        "ADRD": 0.0227195167131889
+        "CONTROL": 0.01416105791064969,
+        "MCI": 0.9784775693281328,
+        "ADRD": 0.007361372761217341
       },
-      "confidence": 0.8924172792067384
+      "confidence": 0.9784775693281328
     },
     {
-      "uid": "znkr",
+      "uid": "zqyn",
       "category": "misclassified_MCI",
       "role": "misclassified MCI (predicted CONTROL or ADRD)",
-      "selected_with_model": "MFCC + SVM",
-      "feature_set": "MFCC",
-      "model": "SVM",
+      "selected_with_model": "MFCC+PLP + Stacking",
+      "feature_set": "MFCC+PLP",
+      "model": "Stacking",
       "true_class": "MCI",
-      "predicted_class": "CONTROL",
+      "predicted_class": "ADRD",
       "correct": false,
       "probabilities": {
-        "CONTROL": 0.7821646119785733,
-        "MCI": 0.0333872704631624,
-        "ADRD": 0.1844481175582642
+        "CONTROL": 0.18994637250718002,
+        "MCI": 0.1001521332853027,
+        "ADRD": 0.7099014942075172
       },
-      "confidence": 0.7821646119785733
+      "confidence": 0.7099014942075172
     },
     {
-      "uid": "pcto",
+      "uid": "mdit",
       "category": "correct_ADRD",
       "role": "correctly classified ADRD",
-      "selected_with_model": "MFCC + SVM",
-      "feature_set": "MFCC",
-      "model": "SVM",
+      "selected_with_model": "MFCC+PLP + Stacking",
+      "feature_set": "MFCC+PLP",
+      "model": "Stacking",
       "true_class": "ADRD",
       "predicted_class": "ADRD",
       "correct": true,
       "probabilities": {
-        "CONTROL": 0.2788406164554539,
-        "MCI": 0.0199630791362446,
-        "ADRD": 0.7011963044083013
+        "CONTROL": 0.11640929945970321,
+        "MCI": 0.07634619514371514,
+        "ADRD": 0.8072445053965815
       },
-      "confidence": 0.7011963044083013
+      "confidence": 0.8072445053965815
     },
     {
-      "uid": "zbcp",
+      "uid": "ckbh",
       "category": "misclassified_ADRD",
       "role": "misclassified ADRD (predicted CONTROL or MCI)",
-      "selected_with_model": "MFCC + SVM",
-      "feature_set": "MFCC",
-      "model": "SVM",
+      "selected_with_model": "MFCC+PLP + Stacking",
+      "feature_set": "MFCC+PLP",
+      "model": "Stacking",
       "true_class": "ADRD",
-      "predicted_class": "CONTROL",
+      "predicted_class": "MCI",
       "correct": false,
       "probabilities": {
-        "CONTROL": 0.8402018512645988,
-        "MCI": 0.0054912117938914,
-        "ADRD": 0.1543069369415097
+        "CONTROL": 0.025366911802663355,
+        "MCI": 0.9521657358231835,
+        "ADRD": 0.022467352374153184
       },
-      "confidence": 0.8402018512645988
+      "confidence": 0.9521657358231835
     }
   ],
   "unavailable_categories": []
