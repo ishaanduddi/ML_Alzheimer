@@ -3,7 +3,8 @@
 # preprocesses the audio, extracts the features, loads a model from the model
 # registry and shows the predicted class (CONTROL / MCI / ADRD), the class
 # probabilities, the preprocessing figure and SHAP / LIME explanations.
-# Run with:  streamlit run app.py
+# Run from the repository root with:  streamlit run app.py
+# It uses the 3-class models in "3-class Classification/" and the dataset in 2_alzheimer_s_Dementia/.
 # Academic research prototype - NOT a clinical diagnostic tool.
 
 import sys
@@ -14,7 +15,10 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = Path(__file__).resolve().parent
+# The 3-class pipeline (src/, models/, results/) lives in its own folder; the dataset is shared at the root.
+PROJECT_ROOT = REPO_ROOT / "3-class Classification"
+DATASET_DIR = REPO_ROOT / "2_alzheimer_s_Dementia"
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from audio_preprocessing import plot_preprocessing_stages, preprocess_audio  # noqa: E402
@@ -24,7 +28,7 @@ from feature_extraction import extract_features_from_audio  # noqa: E402
 from training import load_model_artifacts, predict_single_recording  # noqa: E402
 from utils import CLASS_NAMES, ProjectPaths, find_audio_file, load_json  # noqa: E402
 
-paths = ProjectPaths(PROJECT_ROOT)
+paths = ProjectPaths(PROJECT_ROOT, dataset_dir=DATASET_DIR)
 
 DISCLAIMER = ("**Academic research prototype.** This application demonstrates a student machine-learning "
               "project. It is **not** a clinical diagnostic tool and must not be used to make any medical "
