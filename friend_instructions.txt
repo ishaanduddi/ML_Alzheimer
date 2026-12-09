@@ -1,6 +1,7 @@
 =====================================================================================
  FRIEND'S LAPTOP - RUN THE WHOLE PROJECT FROM THE VS CODE TERMINAL (NO NOTEBOOK, NO APP)
  Alzheimer's Disease Detection Using Spontaneous Speech
+ Three-class classification: CONTROL (0) vs MCI (1) vs ADRD (2 = ProbableAD + AD + PPA)
  Target machine: Windows laptop with NVIDIA GeForce RTX 3050 Laptop GPU (6 GB)
 =====================================================================================
 
@@ -12,6 +13,22 @@ section by section, inside an IPython session in the VS Code terminal.
 - IPython lets you paste multi-line code blocks safely.
 - No new files are needed.
 
+The blocks below follow the 22 notebook sections in the same order:
+  A = Section 2 (setup)          B = 3 (dataset loading)      C = 4 (dataset overview)
+  D = 5 (three-class labels)     E = 6 (split verification)   F = 7 (audio preprocessing)
+  G = 9 (feature extraction)     H = 10 (feature verification) I = 11 (feature analysis)
+  J = 12 (PCA)                   K = 13 (LDA)                 L = 14 (classical models)
+  M = 15 (deep models)           N = 16 (TempoBoostNet)       O = 17 (validation comparison)
+  P = 18 (PCA experiments)       Q = 19 (final test evaluation)
+  R = 20 (SHAP)                  S = 21 (LIME + preprocessing figures, = Sections 8 and 21)
+  T = 22 (final results and saving the final models)
+
+The project: 3 feature sets (FS-A MFCC, FS-B PLP, FS-C MFCC+PLP, each with static + delta +
+delta-delta statistics + 24 auxiliary features) x 9 models (XGBoost, SVM, Random Forest,
+Logistic Regression, Decision Tree, Stacking, CNN-LSTM, CNN-BiLSTM-Attention, TempoBoostNet)
+= 27 configurations. Models are selected by validation Macro-F1; the test set is only used
+for the final evaluation.
+
 Every figure, CSV, report and model is saved to the same folders the notebook uses:
   results/ , models/ , features/
 
@@ -20,6 +37,7 @@ Conventions in this file:
   In[]: = paste this block into the IPython prompt (it starts with "In [1]:")
 After pasting a block into IPython, press Enter (sometimes twice) to run it.
 Lines starting with "#" are comments. You can paste them too; they do nothing.
+Figures are only saved to files (no pop-up windows); open them from the VS Code Explorer.
 
 
 -------------------------------------------------------------------------------------
@@ -50,11 +68,14 @@ STEP 0 - CHECKS BEFORE YOU START (one time)
      src\                        (the 9 Python modules)
      requirements.txt
    Optional but strongly recommended:
-     features\  with features_mfcc.csv, features_plp.csv, features_mfcc_plp.csv,
-                sequences_mfcc.npz, sequences_plp.npz and extraction_report.json.
-   If features\ is present and complete, feature extraction (the slowest CPU step) is
-   skipped. Old results\ and models\ folders from the Colab run can stay; the code
-   detects old results and replaces them automatically.
+     features\  with features_mfcc_dynamic.csv, features_plp_dynamic.csv,
+                features_mfcc_plp_dynamic.csv, sequences_mfcc_dynamic.npz,
+                sequences_plp_dynamic.npz and extraction_report_dynamic.json.
+   If these files are present and valid, feature extraction (the slowest CPU step) is
+   skipped. The old static files (features_mfcc.csv, sequences_mfcc.npz, ...) are NOT used.
+   Old results\ and models\ folders (for example from the binary or Colab runs) can stay:
+   old results are moved to results\evaluation\archive\ automatically and old model
+   folders are never reused.
 
 
 -------------------------------------------------------------------------------------
@@ -142,12 +163,12 @@ Paste each block below in order and wait for it to finish before pasting the nex
 If IPython is closed or VS Code is restarted in the middle:
   - activate .venv again (Step 2.2 and 2.3) and run  python -m IPython
   - paste BLOCK A (session setup) again
-  - continue with the section where you stopped
-Every section reloads what it needs from disk, so nothing is lost.
+  - continue with the block where you stopped
+Every block reloads what it needs from disk, so nothing is lost.
 
 
 -------------------------------------------------------------------------------------
-BLOCK A - SESSION SETUP  (= notebook Section 1)   [run again in every new IPython session]
+BLOCK A - SESSION SETUP  (= notebook Section 2)   [run again in every new IPython session]
 -------------------------------------------------------------------------------------
 In[]:
 import os, sys, time, shutil
@@ -170,13 +191,22 @@ utils.set_seed(RANDOM_STATE)
 device = utils.get_device()
 print("Project root:", PROJECT_ROOT)
 print("Device:", device)
+print("Classes:", utils.ID_TO_CLASS, "|", utils.TASK_DESCRIPTION)
+print("Experiment version:", training.EXPERIMENT_VERSION)
+for feature_set in utils.FEATURE_SETS:
+    print(f"  {utils.FEATURE_SET_LABELS[feature_set]}: {utils.SPECTRAL_FEATURE_COUNTS[feature_set]} acoustic + "
+          f"{utils.AUXILIARY_FEATURE_COUNT} auxiliary = {utils.MODEL_INPUT_COUNTS[feature_set]} classical-model inputs, "
+          f"{utils.SEQUENCE_DIMS[feature_set]} sequence channels")
+print("Models:", models.MODEL_NAMES)
 
-Expected: the device line says "cuda" and the RTX 3050 is named. If it says "cpu", go back
-to Step 3.3. Everything still runs on the CPU, but the deep models will be very slow.
+Expected: the device line says "cuda" and the RTX 3050 is named; classes
+{0: 'CONTROL', 1: 'MCI', 2: 'ADRD'}; experiment version v4-3class-9models; inputs
+102 / 102 / 180 and 39 / 39 / 78 sequence channels; 9 models. If the device says "cpu",
+go back to Step 3.3. Everything still runs on the CPU, but the deep models will be very slow.
 
 
 -------------------------------------------------------------------------------------
-BLOCK B - DATASET INSPECTION  (= Section 2)
+BLOCK B - DATASET LOADING  (= Section 3)
 -------------------------------------------------------------------------------------
 In[]:
 metadata = utils.load_dataset_table(paths)
@@ -186,17 +216,12 @@ for split_name, folder in paths.audio_dirs.items():
     print(f"{split_name:5s}: {len(files)} files, e.g. {[f.name for f in files[:5]]}")
 
 integrity = utils.check_dataset_integrity(metadata, paths)
-print(pd.crosstab(metadata["original_diagnosis"], metadata["final_diagnosis"].fillna("UNMAPPED")))
-final_classes = sorted(metadata["final_diagnosis"].dropna().unique())
-assert set(final_classes) <= set(CLASS_NAMES), final_classes
-print("Final classes:", final_classes)
 
-Expected: 1,646 train and 412 test audio files. Control -> CONTROL, MCI -> MCI, and
-ProbableAD / AD / PPA -> ADRD.
+Expected: 1,646 train and 412 test audio files, no unmapped labels.
 
 
 -------------------------------------------------------------------------------------
-BLOCK C - DATASET EXPLORATION  (= Section 3)
+BLOCK C - DATASET OVERVIEW  (= Section 4)
 -------------------------------------------------------------------------------------
 In[]:
 data_analysis.run_dataset_exploration(metadata, paths.dataset_analysis_dir)
@@ -205,63 +230,80 @@ print(data_analysis.missing_value_table(metadata))
 print(data_analysis.demographics_by_class(metadata))
 print(pd.crosstab(metadata["corpus"], metadata["final_diagnosis"]))
 
-Figures are saved in results\dataset_analysis\ (open them from the VS Code Explorer).
+Figures are saved in results\dataset_analysis\ (class distributions for CONTROL / MCI /
+ADRD, age, gender, language, corpus).
 
 
 -------------------------------------------------------------------------------------
-BLOCK D - DATASET SPLITTING  (= Section 4)
+BLOCK D - THREE-CLASS LABEL MAPPING  (= Section 5)
 -------------------------------------------------------------------------------------
-The existing split file is reused, so the train / validation / test partitions stay exactly
-the same as in the Colab run. A new split (same random_state = 42, same result) is only
-created if the file is missing. Audio paths are updated for this laptop automatically.
+Control -> CONTROL (0), MCI -> MCI (1), ProbableAD / AD / PPA -> ADRD (2).
+The labels are always rebuilt from the original diagnosis.
 
 In[]:
-if paths.split_table_csv.exists():
-    split_table = utils.load_split_table(paths)
-    print("Existing split table loaded:", paths.split_table_csv)
-else:
-    split_table = utils.create_data_splits(metadata, validation_fraction=0.15, group_column="uid")
-    utils.save_split_table(split_table, paths)
-    split_table = utils.load_split_table(paths)
+print(pd.crosstab(metadata["original_diagnosis"], metadata["final_diagnosis"].fillna("UNMAPPED")))
+counts = metadata["final_diagnosis"].value_counts().reindex(CLASS_NAMES, fill_value=0)
+print("Three-class distribution:", counts.to_dict(), "| total:", int(counts.sum()))
+print("Label ids:", metadata.groupby("final_diagnosis")["label"].unique().to_dict())
+assert set(metadata["final_diagnosis"].dropna().unique()) <= set(CLASS_NAMES)
+assert utils.CLASS_TO_ID == {"CONTROL": 0, "MCI": 1, "ADRD": 2}
+assert int(counts.sum()) == 2058, "expected all 2,058 recordings to be kept"
+assert counts["CONTROL"] == 1140 and counts["MCI"] + counts["ADRD"] == 918, counts.to_dict()
 
+Expected: no AssertionError. 2,058 recordings, CONTROL 1,140 and MCI + ADRD 918.
+
+
+-------------------------------------------------------------------------------------
+BLOCK E - TRAIN / VALIDATION / TEST SPLIT VERIFICATION  (= Section 6)
+-------------------------------------------------------------------------------------
+The official test set is kept; about 15 % of the official training set becomes the
+validation set (stratified by CONTROL / MCI / ADRD, grouped by UID, random_state = 42).
+The split is recreated with the same seed, compared with the saved split table and saved.
+Audio paths are updated for this laptop automatically.
+
+In[]:
+split_table = utils.create_data_splits(metadata, validation_fraction=0.15, group_column="uid")
+same_partitions = utils.compare_with_saved_split(paths, split_table)
+utils.check_group_leakage(split_table, group_column="uid")
+utils.save_split_table(split_table, paths)
+split_table = utils.load_split_table(paths)
 print("Recordings without an audio file:", int(split_table["audio_path"].isna().sum()))
-data_analysis.plot_class_distribution(split_table, paths.dataset_analysis_dir / "class_distribution.png")
+print(utils.split_summary(split_table))
+data_analysis.plot_class_distribution(split_table, paths.dataset_analysis_dir)
 plt.close("all")
 data_analysis.write_dataset_summary(metadata, integrity, split_table, paths.dataset_analysis_dir / "dataset_summary.md")
-print(utils.split_summary(split_table))
 
-Expected: train 1411 / val 235 / test 412, and 0 recordings without an audio file.
+Expected: train 1411 / val 235 / test 412, "Partitions are identical to the saved split
+table" (or "No saved split table yet"), "Leakage check passed", and 0 recordings without
+an audio file.
 
 
 -------------------------------------------------------------------------------------
-BLOCK E - AUDIO PREPROCESSING PREVIEW  (= Section 5)
+BLOCK F - AUDIO PREPROCESSING CHECK  (= Section 7)
 -------------------------------------------------------------------------------------
-This only makes figures. Preprocessing for all files runs inside feature extraction.
-Running this block is also a good test that MP3 loading works on this laptop.
+Preprocessing for all files runs inside feature extraction. This block only prints the
+settings and tests that MP3 loading works on this laptop (nothing is saved). The final
+preprocessing figures are made in BLOCK S for the six explained recordings.
 
 In[]:
 split_table = utils.load_split_table(paths)
-print(audio_preprocessing.PREPROCESSING_CONFIG)
-preview_uid = split_table.loc[split_table["split_set"] == "train", "uid"].sort_values().iloc[0]
-preview_path = split_table.set_index("uid").loc[preview_uid, "audio_path"]
+for key, value in audio_preprocessing.PREPROCESSING_CONFIG.items():
+    print(f"  {key}: {value}")
+test_uid = split_table.loc[split_table["split_set"] == "train", "uid"].sort_values().iloc[0]
+test_path = split_table.set_index("uid").loc[test_uid, "audio_path"]
 start = time.time()
-preview = audio_preprocessing.preprocess_audio(preview_path)
-print(f"Preview UID {preview_uid}: {time.time() - start:.2f} s, "
-      f"noise reduction applied = {preview['noise_reduction_applied']}, "
-      f"speech segments = {len(preview['speech_segments'])}")
-audio_preprocessing.plot_preprocessing_stages(preview_path, preview_uid,
-    paths.preprocessing_dir / f"preview_{preview_uid}.png", result=preview)
-plt.close("all")
+result = audio_preprocessing.preprocess_audio(test_path)
+print(f"UID {test_uid}: {time.time() - start:.2f} s, noise reduction applied = "
+      f"{result['noise_reduction_applied']}, speech segments = {len(result['speech_segments'])}")
 
 If this fails with an audio/decoding error, do Step 3.5 (install FFmpeg) and try again.
-(The final preprocessing figures for the explained samples are made in BLOCK K.)
 
 
 -------------------------------------------------------------------------------------
-BLOCK F - FEATURE EXTRACTION  (= Section 6)
+BLOCK G - FEATURE EXTRACTION  (= Section 9)
 -------------------------------------------------------------------------------------
-- If features\ already contains the cached files, this finishes in seconds
-  ("Cached features found - skipping extraction").
+- If features\ already contains the valid *_dynamic cache files (Step 0.5), this finishes
+  in seconds.
 - If not, all 2,058 recordings are processed on the CPU. This took about 35 minutes on
   Colab and may take 30-90 minutes on the laptop.
 - Progress is checkpointed every 200 files. If it is interrupted, run the block again and
@@ -272,211 +314,319 @@ FORCE_REEXTRACT = False
 split_table = utils.load_split_table(paths)
 extraction_report = feature_extraction.extract_all_features(split_table, paths, force=FORCE_REEXTRACT)
 feature_extraction.print_extraction_report(extraction_report)
-features_combined = feature_extraction.load_feature_set(paths, "MFCC+PLP")
-print("Feature table shape:", features_combined.shape)
 
-Expected: 2058 recordings processed, 0 failed, feature sets MFCC 48 / PLP 48 / MFCC+PLP 74,
-feature table shape (2058, 75).
+Expected: 2058 recordings, 0 failed; cached features per set MFCC 100 / PLP 100 /
+MFCC+PLP 178 (78 / 78 / 156 MFCC/PLP statistics + 17 prosodic + 5 voice quality).
 
 
 -------------------------------------------------------------------------------------
-BLOCK G - FEATURE ANALYSIS: CORRELATION, PCA, LDA  (= Section 7)
+BLOCK H - FEATURE VERIFICATION  (= Section 10)
+-------------------------------------------------------------------------------------
+In[]:
+split_table = utils.load_split_table(paths)
+rows = []
+for feature_set in utils.FEATURE_SETS:
+    table = feature_extraction.load_feature_set(paths, feature_set)
+    tabular = training.build_tabular_dataset(table, split_table)
+    training.check_uid_alignment(feature_set, tabular)
+    columns = tabular["feature_columns"]
+    rows.append({"code": utils.FEATURE_SET_CODES[feature_set], "feature_set": feature_set,
+                 "acoustic": len([c for c in columns if c.startswith(("mfcc_", "plp_"))]),
+                 "prosodic": len([c for c in columns if c.startswith("pros_")]),
+                 "voice_quality": len([c for c in columns if c.startswith("vq_")]),
+                 "demographic": len([c for c in columns if c.startswith("demo_")]),
+                 "classical_inputs": len(columns),
+                 "sequence_channels": utils.SEQUENCE_DIMS[feature_set],
+                 "missing_values": int(table.isna().sum().sum()),
+                 "train / val / test": " / ".join(str(len(tabular[s]["y"])) for s in ["train", "val", "test"])})
+    print(feature_extraction.describe_sequence_cache(paths, feature_set))
+
+print(pd.DataFrame(rows).to_string())
+
+Expected: classical inputs 102 / 102 / 180 (acoustic 78 / 78 / 156 + 17 + 5 + 2),
+sequence channels 39 / 39 / 78, and no error.
+
+
+-------------------------------------------------------------------------------------
+BLOCK I - FEATURE ANALYSIS: CORRELATION AND CLASS-WISE COMPARISONS  (= Section 11)
 -------------------------------------------------------------------------------------
 In[]:
 split_table = utils.load_split_table(paths)
 extraction_report = feature_extraction.load_extraction_report(paths)
-for feature_set in utils.FEATURE_SETS:
-    table = feature_extraction.load_feature_set(paths, feature_set)
-    print(f"{feature_set:9s}: {table.shape[1] - 1} acoustic features, {int(table.isna().sum().sum())} missing values")
-
 correlation_summary = feature_analysis.plot_correlation_heatmaps(paths, split_table, paths.feature_analysis_dir)
+print(correlation_summary["combined"].head(15).round(3).to_string())
+class_comparison = feature_analysis.plot_class_comparisons(paths, split_table, paths.feature_analysis_dir)
+print(class_comparison["group_summary"].round(3).to_string())
+plt.close("all")
+
+Outputs: results\feature_analysis\correlation\ and results\feature_analysis\class_comparison\
+(Cohen's d of MCI vs CONTROL and ADRD vs CONTROL, box plots for CONTROL / MCI / ADRD).
+
+
+-------------------------------------------------------------------------------------
+BLOCK J + K - PCA AND LDA  (= Sections 12 and 13)
+-------------------------------------------------------------------------------------
+PCA and LDA are fitted on the training data only; validation data are projected.
+With three classes LDA has two components (LD1 vs LD2 plots). Run BLOCK I first in the
+same session (this block uses correlation_summary and class_comparison).
+
+In[]:
+split_table = utils.load_split_table(paths)
 separability = feature_analysis.run_pca_lda_analysis(paths, split_table, paths.feature_analysis_dir)
 plt.close("all")
-print(separability["pca_components"])
-print(separability["lda_scores"])
-feature_analysis.write_feature_analysis_report(paths.feature_analysis_dir / "feature_analysis.md",
-                                               extraction_report, correlation_summary, separability)
+print(separability["pca_components"].round(4).to_string())
+print(separability["lda_scores"].round(4).to_string())
+extraction_report = feature_extraction.load_extraction_report(paths)
+feature_analysis.write_feature_analysis_report(paths.feature_analysis_dir / "feature_analysis.md", extraction_report,
+                                               correlation_summary, separability, class_comparison)
 
-Outputs: results\feature_analysis\ (correlation_*.png, pca_*.png, lda_projection.png,
-feature_analysis.md).
+Outputs: results\feature_analysis\pca\ (pca_FS_A_explained_variance.png, pca_FS_A_train.png,
+pca_FS_A_validation.png, ... for FS_A / FS_B / FS_C), results\feature_analysis\lda\
+(lda_FS_A_train.png, lda_FS_A_validation.png, ...) and feature_analysis.md.
 
 
 -------------------------------------------------------------------------------------
-BLOCK H - MODEL TRAINING: 8 MODELS x 3 FEATURE SETS = 24 CONFIGURATIONS  (= Section 8)
+BLOCKS L, M, N - MODEL TRAINING: 9 MODELS x 3 FEATURE SETS = 27 CONFIGURATIONS
 -------------------------------------------------------------------------------------
-This is the longest step, probably about 1.5-4 hours in total on the RTX 3050. Most of
-the time goes to the CNN-LSTM and CNN-BiLSTM-Attention models.
-- The first time you run it, it prints "Removing ... outdated rows". This means the old
-  Colab results (7 models, TempoBoostNet) were found and will be replaced. This is expected.
+This is the longest part. Several hours in total on the RTX 3050 are realistic; most of
+the time goes to CNN-LSTM, CNN-BiLSTM-Attention and TempoBoostNet (up to 100 epochs).
+- The first time you run it, it prints "Moving ... outdated rows". This means older results
+  (for example the binary version) were found and archived. This is expected.
 - Finished configurations are saved immediately. If something stops (Ctrl+C, crash,
-  shutdown), run BLOCK A again and then this block again: it skips everything that is
+  shutdown), run BLOCK A again and then the same block again: it skips everything that is
   already finished. Leave FORCE_RETRAIN = False.
-- GPU memory: batch size 16 needs roughly 1 GB, which is fine on 6 GB. If you get
-  "CUDA out of memory", reduce it with BATCH_SIZE = 8 below and run the block again.
 - You can watch the GPU in a SECOND terminal with:  PS> nvidia-smi -l 5
 
-H.1 - settings (run first):
+
+BLOCK L - CLASSICAL MODELS  (= Section 14): XGBoost, SVM, Random Forest, Logistic
+Regression, Decision Tree, Stacking (fast; CPU)
+In[]:
+split_table = utils.load_split_table(paths)
+FORCE_RETRAIN = False
+print("Classical models:", models.CLASSICAL_MODELS)
+for model_name in models.CLASSICAL_MODELS:
+    print(f"  {model_name:20s}: {models.TUNING_GRIDS[model_name]}")
+
+training.run_all_experiments(split_table, paths, device, model_names=models.CLASSICAL_MODELS,
+                             force_retrain=FORCE_RETRAIN)
+
+
+BLOCK M - DEEP MODELS  (= Section 15): CNN-LSTM and CNN-BiLSTM-Attention
+Batch size 16 needs roughly 1 GB of GPU memory, which is fine on 6 GB. If you get
+"CUDA out of memory", change BATCH_SIZE to 8 and run the block again.
 In[]:
 split_table = utils.load_split_table(paths)
 FORCE_RETRAIN = False
 BATCH_SIZE = 16            # change to 8 if you get "CUDA out of memory"
 training.DEEP_LEARNING_CONFIG["batch_size"] = BATCH_SIZE
-print("Device:", device)
-print("Models:", models.MODEL_NAMES)
 print("Deep learning config:", training.DEEP_LEARNING_CONFIG)
-for model_name, grid in models.TUNING_GRIDS.items():
-    print(f"  {model_name:20s}: {grid}")
+training.run_all_experiments(split_table, paths, device, model_names=models.DEEP_MODELS,
+                             force_retrain=FORCE_RETRAIN)
 
 
-H.2 - all eight models with MFCC features:
+BLOCK N - TEMPOBOOSTNET  (= Section 16): BiLSTM stage, then XGBoost on the learned
+representation. The paper setting is batch size 32 and up to 100 epochs (early stopping
+after 20 epochs without improvement). The BiLSTM runs over the full recordings without
+down-sampling, so it needs more GPU memory than the other deep models. If you get
+"CUDA out of memory", set TEMPO_BATCH_SIZE = 16 (this deviates from the paper setting -
+note it in the report).
 In[]:
-training.run_all_experiments(split_table, paths, device, feature_sets=["MFCC"], force_retrain=FORCE_RETRAIN)
-
-H.3 - all eight models with PLP features:
-In[]:
-training.run_all_experiments(split_table, paths, device, feature_sets=["PLP"], force_retrain=FORCE_RETRAIN)
-
-H.4 - all eight models with MFCC + PLP features:
-In[]:
-training.run_all_experiments(split_table, paths, device, feature_sets=["MFCC+PLP"], force_retrain=FORCE_RETRAIN)
-
-H.5 - check that all 24 configurations are present:
-In[]:
+split_table = utils.load_split_table(paths)
+FORCE_RETRAIN = False
+TEMPO_BATCH_SIZE = 32      # paper value; 16 only if you get "CUDA out of memory"
+training.TEMPOBOOSTNET_TRAINING_CONFIG["batch_size"] = TEMPO_BATCH_SIZE
+print("TempoBoostNet architecture:", models.TEMPOBOOSTNET_ARCHITECTURE)
+print("TempoBoostNet XGBoost stage:", models.TEMPOBOOSTNET_XGBOOST_PARAMS)
+print("BiLSTM-stage training config:", training.TEMPOBOOSTNET_TRAINING_CONFIG)
+training.run_all_experiments(split_table, paths, device, model_names=models.HYBRID_MODELS,
+                             force_retrain=FORCE_RETRAIN)
 training_summary = pd.read_csv(paths.training_summary_csv)
 print(training_summary.sort_values(["feature_set", "val_macro_f1"], ascending=[True, False]).to_string())
 print("Configurations trained:", len(training_summary))
 
-Expected: "Configurations trained: 24". If it is lower, run H.2-H.4 again; finished
-configurations are skipped.
+Expected: "Configurations trained: 27". If it is lower, run BLOCK L, M or N again;
+finished configurations are skipped.
 
 
 -------------------------------------------------------------------------------------
-BLOCK I - MODEL EVALUATION ON THE TEST SET  (= Section 9)
+BLOCK O - VALIDATION COMPARISON AND MODEL SELECTION  (= Section 17)
 -------------------------------------------------------------------------------------
-I.1 - metrics, per-class reports and figures:
 In[]:
 split_table = utils.load_split_table(paths)
 predictions = pd.read_csv(paths.predictions_csv, dtype={"uid": str})
 training_summary = pd.read_csv(paths.training_summary_csv)
 results = evaluation.evaluate_all(predictions, training_summary)
 evaluation.save_model_results(results, paths)
-print(results[["feature_set", "model", "val_macro_f1", "test_accuracy", "test_precision_macro",
-               "test_recall_macro", "test_f1_weighted", "test_macro_f1", "test_roc_auc_macro",
-               "test_balanced_accuracy"]].round(4).to_string())
+validation_columns = ["feature_set", "model", "model_type", "n_features", "n_auxiliary", "val_macro_f1",
+                      "val_accuracy", "val_balanced_accuracy", "val_roc_auc", "val_precision_macro", "val_recall_macro",
+                      "val_f1_weighted"]
+print(results[[c for c in validation_columns if c in results.columns]].round(4).to_string())
+print(results.pivot(index="model", columns="feature_set", values="val_macro_f1")
+      .reindex(index=models.MODEL_NAMES, columns=utils.FEATURE_SETS).round(4).to_string())
 best_per_set = evaluation.best_configurations(results, per_feature_set=True, top_k=1)
-for _, row in best_per_set.iterrows():
-    print(f"\n{row['feature_set']} + {row['model']} (validation Macro-F1 {row['val_macro_f1']:.4f})")
-    print(evaluation.classification_report_table(predictions, row["feature_set"], row["model"]).round(4))
+overall_best = evaluation.best_configurations(results, per_feature_set=False, top_k=1).iloc[0]
+print(best_per_set[["feature_set", "model", "val_macro_f1"]].round(4).to_string())
+print(f"Overall selected model: {overall_best['feature_set']} + {overall_best['model']} "
+      f"(validation Macro-F1 {overall_best['val_macro_f1']:.4f})")
 
-evaluation.plot_model_comparison(results, paths.evaluation_dir / "model_comparison.png")
-evaluation.plot_confusion_matrices(predictions, paths.evaluation_dir / "confusion_matrices.png")
-selected = list(zip(best_per_set["feature_set"], best_per_set["model"]))
-evaluation.plot_roc_curves(predictions, selected, paths.evaluation_dir / "roc_curves.png")
+Expected: "Evaluated 27 of 27 configurations".
+
+
+-------------------------------------------------------------------------------------
+BLOCK P - PCA MODEL-PERFORMANCE EXPERIMENTS  (= Section 18)
+-------------------------------------------------------------------------------------
+The top 2 models of each feature set (by validation Macro-F1) are retrained with PCA keeping
+90 % and 95 % of the variance (12 PCA configurations). It takes a few minutes for classical
+models, but can take 1 hour or more if a deep model or TempoBoostNet is among the top 2.
+The result is cached in results\evaluation\pca_experiments.csv. If that file is from an
+older run (for example the binary version), set FORCE_PCA_EXPERIMENTS = True.
+
+In[]:
+FORCE_PCA_EXPERIMENTS = False
+split_table = utils.load_split_table(paths)
+results = pd.read_csv(paths.model_results_csv)
+if paths.pca_experiments_csv.exists() and not FORCE_PCA_EXPERIMENTS:
+    pca_table = pd.read_csv(paths.pca_experiments_csv)
+    print(f"Loaded cached PCA experiments from {paths.pca_experiments_csv}")
+else:
+    pca_table = feature_analysis.run_pca_experiments(paths, split_table, results, device, top_k=2)
+
+print(pca_table[["feature_set", "model", "variant", "n_features", "train_time_s", "val_macro_f1",
+                 "val_roc_auc"]].round(4).to_string())
+feature_analysis.plot_pca_experiment_comparison(pca_table, paths.feature_analysis_dir)
+plt.close("all")
+for variant in ["PCA 90%", "PCA 95%"]:
+    print(f"\nOriginal features vs {variant}:")
+    print(evaluation.pca_comparison_table(pca_table, variant).round(4).to_string())
+
+
+-------------------------------------------------------------------------------------
+BLOCK Q - FINAL TEST EVALUATION  (= Section 19)
+-------------------------------------------------------------------------------------
+Q.1 - comparison tables, 3 x 3 confusion matrices, classification reports and figures:
+In[]:
+split_table = utils.load_split_table(paths)
+predictions = pd.read_csv(paths.predictions_csv, dtype={"uid": str})
+results = pd.read_csv(paths.model_results_csv)
+tables = evaluation.comparison_tables(results)
+for name in ["all_configurations", "best_per_feature_set", "overall_best"]:
+    print("\n" + name.replace("_", " ").capitalize() + ":")
+    print(tables[name].round(4).to_string())
+
+class_columns = ["feature_set", "model"] + [f"test_{k}_{m}" for k in utils.CLASS_KEYS
+                                            for m in ["precision", "recall", "f1", "support", "roc_auc"]]
+print(results[class_columns].round(4).to_string())
+overall_best = evaluation.best_configurations(results, per_feature_set=False, top_k=1).iloc[0]
+for _, row in evaluation.best_configurations(results, per_feature_set=True, top_k=1).iterrows():
+    print(f"\n{row['feature_set']} + {row['model']} (validation Macro-F1 {row['val_macro_f1']:.4f})")
+    print(evaluation.confusion_matrix_table(predictions, row["feature_set"], row["model"]).to_string())
+    print(evaluation.classification_report_table(predictions, row["feature_set"], row["model"]).round(4).to_string())
+
+print(evaluation.per_corpus_accuracy(predictions, split_table, overall_best["feature_set"], overall_best["model"]).round(3).to_string())
+evaluation.plot_model_comparison(results, paths.evaluation_dir)
+evaluation.plot_confusion_matrices(predictions, paths.evaluation_dir)
+evaluation.plot_roc_curves(predictions, None, paths.evaluation_dir)
 histories = utils.load_json(paths.training_histories_json, default={})
-evaluation.plot_training_curves(histories, paths.evaluation_dir / "training_curves.png")
+evaluation.plot_training_curves(histories, paths.evaluation_dir)
 plt.close("all")
 
 
-I.2 - optional language ablation (only a few minutes, classical models only). Set
-RUN_LANGUAGE_ABLATION = False to skip it:
+Q.2 - write the classification report. The language ablation is optional and OFF by
+default (language is not an input of the main experiment):
 In[]:
-RUN_LANGUAGE_ABLATION = True
+RUN_LANGUAGE_ABLATION = False
 ablation = training.run_language_ablation(split_table, paths, results) if RUN_LANGUAGE_ABLATION else None
 if ablation is not None:
     print(ablation.round(4).to_string())
 
-
-I.3 - write the classification report:
-In[]:
+pca_table = pd.read_csv(paths.pca_experiments_csv) if paths.pca_experiments_csv.exists() else None
 extraction_report = feature_extraction.load_extraction_report(paths)
-evaluation.write_classification_report(paths, results, predictions, split_table, extraction_report, ablation)
+evaluation.write_classification_report(paths, results, predictions, split_table, extraction_report, ablation, pca_table)
 
 Outputs: results\model_results.csv, results\classification_report.md (open it in VS Code
-and press Ctrl+Shift+V for the formatted preview), and the figures in results\evaluation\.
+and press Ctrl+Shift+V for the formatted preview), and in results\evaluation\ the folders
+confusion_matrices\ (3 x 3), roc_curves\ (one-vs-rest, one curve per class),
+training_curves\ and model_comparisons\.
 
 
 -------------------------------------------------------------------------------------
-BLOCK J - DIMENSIONALITY REDUCTION WITH PCA  (= Section 10)
+BLOCK R - SHAP  (= Section 20)
 -------------------------------------------------------------------------------------
-This retrains the top 2 models of each feature set with PCA keeping 90 / 95 / 99 % of the
-variance. It takes a few minutes for classical models, but can take 1 hour or more if a
-deep model is among the top 2.
-
-In[]:
-split_table = utils.load_split_table(paths)
-results = pd.read_csv(paths.model_results_csv)
-dimensionality = feature_analysis.run_dimensionality_experiments(paths, split_table, results, device, top_k=2)
-print(dimensionality.round(4).to_string())
-feature_analysis.plot_dimensionality_comparison(dimensionality, paths.feature_analysis_dir / "dimensionality_comparison.png")
-plt.close("all")
-feature_analysis.append_dimensionality_section(paths.feature_analysis_dir / "feature_analysis.md", dimensionality)
-
-
--------------------------------------------------------------------------------------
-BLOCK K - EXPLAINABILITY: SHAP AND LIME  (= Section 11)
--------------------------------------------------------------------------------------
-This explains the best classical model (chosen by validation Macro-F1) for 2-3 test samples.
-It also saves their preprocessing figures and cleaned WAV files. It takes a few minutes
-(longer if the best classical model is SVM, Logistic Regression or Stacking).
+This explains the best classical model (chosen by validation Macro-F1). It also selects the
+six test recordings (for each of CONTROL, MCI and ADRD: one correctly classified and one
+misclassified) and saves them in results\sample_registry.json. An old four-sample binary
+registry is detected and replaced automatically. It takes a few minutes (longer if the
+explained model is SVM, Logistic Regression or Stacking).
 
 In[]:
 split_table = utils.load_split_table(paths)
 results = pd.read_csv(paths.model_results_csv)
 predictions = pd.read_csv(paths.predictions_csv, dtype={"uid": str})
 samples = explainability.run_explainability(paths, split_table, results, predictions)
+plt.close("all")
+print(pd.read_csv(paths.explainability_dir / "shap_group_importance.csv").round(4).to_string())
+
+Outputs: results\explainability\ (shap_feature_importance.png, shap_group_importance.png,
+shap_summary_CONTROL.png, shap_summary_MCI.png, shap_summary_ADRD.png,
+shap_waterfall_<uid>.png, lime_<uid>.png, explainability_report.md).
+
+
+-------------------------------------------------------------------------------------
+BLOCK S - LIME AND PREPROCESSING FIGURES OF THE SAME SIX SAMPLES  (= Sections 21 and 8)
+-------------------------------------------------------------------------------------
+In[]:
+split_table = utils.load_split_table(paths)
+samples = utils.load_sample_registry(paths)
+unavailable = utils.load_unavailable_sample_categories(paths)
+print(pd.DataFrame([{"uid": s["uid"], "category": s["role"], "true label": s["true_class"],
+                     "predicted label": s["predicted_class"],
+                     **{f"P({c})": round(p, 4) for c, p in s["probabilities"].items()},
+                     "correct": s["correct"]} for s in samples]).to_string())
+for item in unavailable:
+    print(f"UNAVAILABLE category - {item['description']}: {item['reason']}")
+
 explainability.save_sample_preprocessing_figures(paths, samples, split_table)
 plt.close("all")
-for sample in samples:
-    print(sample["uid"], "-", sample["role"])
 
-Outputs: results\explainability\ (shap_*.png, lime_*.png, explainability_report.md),
-results\preprocessing\ (preprocessing_<uid>.png and <uid>_cleaned.wav),
-results\sample_registry.json.
+Outputs: results\explainability\lime_<uid>.png and explainability_report.md (LIME rules for
+each sample), results\preprocessing\preprocessing_<uid>.png and <uid>_cleaned.wav for the
+same six UIDs. A category with no eligible test recording is printed as UNAVAILABLE; this
+is expected and nothing is substituted.
 
 
 -------------------------------------------------------------------------------------
-BLOCK L - SAVE FINAL MODELS  (= Section 12)
+BLOCK T - FINAL RESULTS AND SAVING THE FINAL MODELS  (= Section 22)   [run LAST]
 -------------------------------------------------------------------------------------
 This keeps only the essential models in models\: the best model of each feature set and
-the best classical model. It writes models\model_registry.json, deletes the temporary
-folder models\_tmp, and removes old model folders from the Colab run that are no longer
-selected.
+the best classical model. It writes models\model_registry.json and deletes the temporary
+folder models\_tmp.
+IMPORTANT: run BLOCKS P, Q, R and S BEFORE this block. After this block, the models that
+were not selected are deleted, so re-running BLOCKS L-N would retrain them.
 
 In[]:
 results = pd.read_csv(paths.model_results_csv)
+overall = evaluation.best_configurations(results, per_feature_set=False, top_k=1).iloc[0]
+print(f"Selected configuration (validation Macro-F1): {overall['feature_set']} + {overall['model']}")
+print(f"  validation Macro-F1 : {overall['val_macro_f1']:.4f}")
+for metric in ["test_accuracy", "test_precision_macro", "test_recall_macro", "test_macro_f1", "test_f1_weighted",
+               "test_roc_auc", "test_balanced_accuracy"]:
+    print(f"  {metric:22s}: {overall[metric]:.4f}")
+
+print(results.sort_values("val_macro_f1", ascending=False)[
+    ["feature_set", "model", "val_macro_f1", "test_accuracy", "test_macro_f1", "test_roc_auc"]].round(4).to_string())
+report = paths.classification_report_md.read_text(encoding="utf-8")
+print(report[report.find("## Comparison and interpretation"):])
+
 registry = training.finalize_models(paths, results)
 for entry in registry["models"]:
     artifacts = training.load_model_artifacts(paths.root / entry["model_path"])
     print(f"{entry['feature_extraction_method']:9s} + {entry['model_name']:22s} roles={entry['roles']} "
+          f"inputs={entry['feature_configuration']['n_model_inputs']} "
           f"val Macro-F1={entry['validation_macro_f1']:.4f} -> {entry['model_path']} (loaded OK)")
 
 print("Class mapping:", registry["class_label_mapping"])
 
-IMPORTANT: run BLOCK J and BLOCK K BEFORE this block. They use the temporary models that
-this block deletes.
-
-
--------------------------------------------------------------------------------------
-BLOCK M - FINAL SUMMARY  (= Section 13)
--------------------------------------------------------------------------------------
-In[]:
-results = pd.read_csv(paths.model_results_csv)
-overall = evaluation.best_configurations(results, per_feature_set=False, top_k=1).iloc[0]
-print(f"Best configuration (validation Macro-F1): {overall['feature_set']} + {overall['model']}")
-print(f"  validation Macro-F1 : {overall['val_macro_f1']:.4f}")
-for metric in ["test_accuracy", "test_macro_f1", "test_roc_auc_macro", "test_balanced_accuracy"]:
-    print(f"  {metric:22s}: {overall[metric]:.4f}")
-
-print(results.sort_values("val_macro_f1", ascending=False)[
-    ["feature_set", "model", "val_macro_f1", "test_accuracy", "test_macro_f1", "test_roc_auc_macro"]].round(4).to_string())
-report = paths.classification_report_md.read_text(encoding="utf-8")
-print(report[report.find("## Comparison and interpretation"):])
-print("Saved outputs:")
-for folder in [paths.results_dir, paths.models_dir]:
-    for file in sorted(folder.rglob("*")):
-        if file.is_file():
-            print("  ", file.relative_to(paths.root))
-
+Expected: class mapping {'0': 'CONTROL', '1': 'MCI', '2': 'ADRD'} and every model "loaded OK".
 
 Finished. Type  exit  to leave IPython, and  deactivate  to leave the virtual environment.
 
@@ -484,14 +634,19 @@ Finished. Type  exit  to leave IPython, and  deactivate  to leave the virtual en
 -------------------------------------------------------------------------------------
 WHERE TO FIND THE RESULTS
 -------------------------------------------------------------------------------------
-results\classification_report.md                 main report (all 24 configurations, best model)
+results\classification_report.md                 main report (all 27 configurations, best model,
+                                                 PCA comparison)
 results\model_results.csv                        every metric for every configuration
-results\evaluation\                              confusion matrices, ROC curves, model comparison,
-                                                 training curves, predictions.csv, training_summary.csv
-results\feature_analysis\                        correlation, PCA, LDA, dimensionality results
+results\evaluation\                              confusion_matrices\, roc_curves\, training_curves\,
+                                                 model_comparisons\, predictions.csv,
+                                                 training_summary.csv, pca_experiments.csv,
+                                                 archive\ (older results, e.g. the binary version)
+results\feature_analysis\                        correlation\, class_comparison\, pca\, lda\,
+                                                 pca_experiments\, feature_analysis.md
 results\explainability\                          SHAP and LIME figures + explainability_report.md
+results\sample_registry.json                     the six explained test recordings
 results\dataset_analysis\ , results\preprocessing\
-models\model_registry.json + models\<feature set>__<model>\   saved final models
+models\model_registry.json + models\<fs>__<model>\   saved final models (e.g. fsC_mfcc_plp__xgboost)
 
 
 -------------------------------------------------------------------------------------
@@ -508,15 +663,22 @@ The device line says "cpu"
     -> the CPU build of PyTorch is installed or the driver is too old; see Step 0.3 and Step 3.3.
 
 "CUDA out of memory"
-    -> close other GPU programs (games, browsers with many video tabs), set BATCH_SIZE = 8 in
-       H.1, run H.1 and the failed H block again.
+    -> close other GPU programs (games, browsers with many video tabs). In BLOCK M set
+       BATCH_SIZE = 8; in BLOCK N set TEMPO_BATCH_SIZE = 16. Then run the failed block again.
 
 "ModuleNotFoundError: No module named 'utils'" (or another src module)
     -> IPython was not started from the project folder. Type exit, then  cd "<project folder>",
        then  python -m IPython  and run BLOCK A again.
 
-"FileNotFoundError ... Run Section X first"
+"NameError: name 'correlation_summary' is not defined" in BLOCK J + K
+    -> run BLOCK I first in the same IPython session.
+
+"FileNotFoundError ... Run ... first"
     -> a block was skipped; run the blocks in order (A, B, C, ...).
+
+Feature extraction starts although features\ exists
+    -> the folder has only the old static files or an invalid cache; the *_dynamic files of
+       Step 0.5 are needed. Let the extraction run (30-90 minutes).
 
 Audio / MP3 loading errors
     -> do Step 3.5 (FFmpeg), restart VS Code, activate .venv, start IPython and run BLOCK A.
@@ -525,5 +687,6 @@ A pasted block does nothing / shows "...:" prompts
     -> press Enter once more. IPython is waiting for the end of the block.
 
 The laptop went to sleep during training
-    -> run BLOCK A, then BLOCK H again. Finished configurations are skipped automatically.
+    -> run BLOCK A, then the interrupted training block (L, M or N) again. Finished
+       configurations are skipped automatically.
 =====================================================================================

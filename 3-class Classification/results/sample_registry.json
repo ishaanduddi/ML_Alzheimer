@@ -1,0 +1,107 @@
+{
+  "selected_samples": [
+    {
+      "uid": "bvdl",
+      "category": "correct_CONTROL",
+      "role": "correctly classified CONTROL",
+      "selected_with_model": "MFCC + SVM",
+      "feature_set": "MFCC",
+      "model": "SVM",
+      "true_class": "CONTROL",
+      "predicted_class": "CONTROL",
+      "correct": true,
+      "probabilities": {
+        "CONTROL": 0.9182663876880688,
+        "MCI": 0.0035742181938346,
+        "ADRD": 0.0781593941180968
+      },
+      "confidence": 0.9182663876880688
+    },
+    {
+      "uid": "uvnq",
+      "category": "misclassified_CONTROL",
+      "role": "misclassified CONTROL (predicted MCI or ADRD)",
+      "selected_with_model": "MFCC + SVM",
+      "feature_set": "MFCC",
+      "model": "SVM",
+      "true_class": "CONTROL",
+      "predicted_class": "MCI",
+      "correct": false,
+      "probabilities": {
+        "CONTROL": 0.1129250998971738,
+        "MCI": 0.8095922307002926,
+        "ADRD": 0.0774826694025335
+      },
+      "confidence": 0.8095922307002926
+    },
+    {
+      "uid": "fwwx",
+      "category": "correct_MCI",
+      "role": "correctly classified MCI",
+      "selected_with_model": "MFCC + SVM",
+      "feature_set": "MFCC",
+      "model": "SVM",
+      "true_class": "MCI",
+      "predicted_class": "MCI",
+      "correct": true,
+      "probabilities": {
+        "CONTROL": 0.0848632040800728,
+        "MCI": 0.8924172792067384,
+        "ADRD": 0.0227195167131889
+      },
+      "confidence": 0.8924172792067384
+    },
+    {
+      "uid": "znkr",
+      "category": "misclassified_MCI",
+      "role": "misclassified MCI (predicted CONTROL or ADRD)",
+      "selected_with_model": "MFCC + SVM",
+      "feature_set": "MFCC",
+      "model": "SVM",
+      "true_class": "MCI",
+      "predicted_class": "CONTROL",
+      "correct": false,
+      "probabilities": {
+        "CONTROL": 0.7821646119785733,
+        "MCI": 0.0333872704631624,
+        "ADRD": 0.1844481175582642
+      },
+      "confidence": 0.7821646119785733
+    },
+    {
+      "uid": "pcto",
+      "category": "correct_ADRD",
+      "role": "correctly classified ADRD",
+      "selected_with_model": "MFCC + SVM",
+      "feature_set": "MFCC",
+      "model": "SVM",
+      "true_class": "ADRD",
+      "predicted_class": "ADRD",
+      "correct": true,
+      "probabilities": {
+        "CONTROL": 0.2788406164554539,
+        "MCI": 0.0199630791362446,
+        "ADRD": 0.7011963044083013
+      },
+      "confidence": 0.7011963044083013
+    },
+    {
+      "uid": "zbcp",
+      "category": "misclassified_ADRD",
+      "role": "misclassified ADRD (predicted CONTROL or MCI)",
+      "selected_with_model": "MFCC + SVM",
+      "feature_set": "MFCC",
+      "model": "SVM",
+      "true_class": "ADRD",
+      "predicted_class": "CONTROL",
+      "correct": false,
+      "probabilities": {
+        "CONTROL": 0.8402018512645988,
+        "MCI": 0.0054912117938914,
+        "ADRD": 0.1543069369415097
+      },
+      "confidence": 0.8402018512645988
+    }
+  ],
+  "unavailable_categories": []
+}

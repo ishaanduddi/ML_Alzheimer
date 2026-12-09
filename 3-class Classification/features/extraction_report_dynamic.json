@@ -1,0 +1,56 @@
+{
+  "cache_type": "dynamic",
+  "cache_version": "dynamic-v1",
+  "delta_width": 9,
+  "recordings_processed": 2058,
+  "failed_extractions": 0,
+  "failed_uids": {},
+  "feature_counts": {
+    "mfcc": 26,
+    "mfcc_delta": 26,
+    "mfcc_delta2": 26,
+    "plp": 26,
+    "plp_delta": 26,
+    "plp_delta2": 26,
+    "prosodic": 17,
+    "voice_quality": 5
+  },
+  "spectral_features_per_set": {
+    "MFCC": 78,
+    "PLP": 78,
+    "MFCC+PLP": 156
+  },
+  "total_features_per_set": {
+    "MFCC": 100,
+    "PLP": 100,
+    "MFCC+PLP": 178
+  },
+  "demographic_features_added_at_training": [
+    "demo_age",
+    "demo_gender_female"
+  ],
+  "missing_values_per_set": {
+    "MFCC": 0,
+    "PLP": 0,
+    "MFCC+PLP": 0
+  },
+  "missing_values_per_column": {},
+  "sequence_frames": {
+    "min": 112,
+    "median": 3001.0,
+    "max": 3001
+  },
+  "sequence_feature_dims": {
+    "MFCC": 39,
+    "PLP": 39,
+    "MFCC+PLP": 78
+  },
+  "cache_files": [
+    "features_mfcc_dynamic.csv",
+    "features_plp_dynamic.csv",
+    "features_mfcc_plp_dynamic.csv",
+    "sequences_mfcc_dynamic.npz",
+    "sequences_plp_dynamic.npz",
+    "extraction_report_dynamic.json"
+  ]
+}

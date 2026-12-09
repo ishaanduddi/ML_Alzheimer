@@ -1,0 +1,61 @@
+{
+  "selected_samples": [
+    {
+      "uid": "zmez",
+      "category": "correct_CONTROL",
+      "role": "correctly classified CONTROL",
+      "selected_with_model": "PLP + SVM",
+      "true_class": "CONTROL",
+      "predicted_class": "CONTROL",
+      "correct": true,
+      "probabilities": {
+        "CONTROL": 0.9091269060629624,
+        "Cognitive Impairment": 0.0908730939370376
+      },
+      "confidence": 0.9091269060629624
+    },
+    {
+      "uid": "nmzp",
+      "category": "correct_COGNITIVE_IMPAIRMENT",
+      "role": "correctly classified Cognitive Impairment",
+      "selected_with_model": "PLP + SVM",
+      "true_class": "Cognitive Impairment",
+      "predicted_class": "Cognitive Impairment",
+      "correct": true,
+      "probabilities": {
+        "CONTROL": 0.1293643638390983,
+        "Cognitive Impairment": 0.8706356361609017
+      },
+      "confidence": 0.8706356361609017
+    },
+    {
+      "uid": "udld",
+      "category": "misclassified_CONTROL",
+      "role": "misclassified CONTROL (predicted Cognitive Impairment)",
+      "selected_with_model": "PLP + SVM",
+      "true_class": "CONTROL",
+      "predicted_class": "Cognitive Impairment",
+      "correct": false,
+      "probabilities": {
+        "CONTROL": 0.2584768858357604,
+        "Cognitive Impairment": 0.7415231141642395
+      },
+      "confidence": 0.7415231141642395
+    },
+    {
+      "uid": "zbcp",
+      "category": "misclassified_COGNITIVE_IMPAIRMENT",
+      "role": "misclassified Cognitive Impairment (predicted CONTROL)",
+      "selected_with_model": "PLP + SVM",
+      "true_class": "Cognitive Impairment",
+      "predicted_class": "CONTROL",
+      "correct": false,
+      "probabilities": {
+        "CONTROL": 0.8774861271039786,
+        "Cognitive Impairment": 0.1225138728960215
+      },
+      "confidence": 0.8774861271039786
+    }
+  ],
+  "unavailable_categories": []
+}

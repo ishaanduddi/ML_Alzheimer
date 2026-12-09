@@ -1,0 +1,28 @@
+feature_set,model,model_type,n_features,n_auxiliary,train_time_s,val_macro_f1,selected_params,experiment_version
+MFCC,XGBoost,classical,102,24,8.66,0.6888790820829656,"{""max_depth"": 4, ""n_estimators"": 169}",v3-binary-9models
+MFCC,SVM,classical,102,24,6.77,0.6900151025636123,"{""C"": 5.0}",v3-binary-9models
+MFCC,Random Forest,classical,102,24,22.79,0.6780761508003528,"{""max_depth"": null, ""min_samples_leaf"": 3}",v3-binary-9models
+MFCC,Logistic Regression,classical,102,24,0.16,0.645163637686696,"{""C"": 0.01}",v3-binary-9models
+MFCC,Decision Tree,classical,102,24,1.11,0.6131794558804491,"{""max_depth"": 8, ""min_samples_leaf"": 5}",v3-binary-9models
+MFCC,Stacking,classical,102,24,46.89,0.6785225718194254,{},v3-binary-9models
+PLP,XGBoost,classical,102,24,12.94,0.6888790820829656,"{""max_depth"": 4, ""n_estimators"": 205}",v3-binary-9models
+PLP,SVM,classical,102,24,6.34,0.7024810566693751,"{""C"": 2.0}",v3-binary-9models
+PLP,Random Forest,classical,102,24,22.22,0.6527375095864275,"{""max_depth"": null, ""min_samples_leaf"": 3}",v3-binary-9models
+PLP,Logistic Regression,classical,102,24,0.24,0.6205895691609977,"{""C"": 0.01}",v3-binary-9models
+PLP,Decision Tree,classical,102,24,1.14,0.6212491624563119,"{""max_depth"": 4, ""min_samples_leaf"": 10}",v3-binary-9models
+PLP,Stacking,classical,102,24,45.15,0.6711733813080376,{},v3-binary-9models
+MFCC+PLP,XGBoost,classical,180,24,25.36,0.6961356583419536,"{""max_depth"": 6, ""n_estimators"": 224}",v3-binary-9models
+MFCC+PLP,SVM,classical,180,24,9.5,0.6796910495229441,"{""C"": 5.0}",v3-binary-9models
+MFCC+PLP,Random Forest,classical,180,24,30.27,0.6565872302158273,"{""max_depth"": null, ""min_samples_leaf"": 3}",v3-binary-9models
+MFCC+PLP,Logistic Regression,classical,180,24,0.32,0.6219101945297645,"{""C"": 0.1}",v3-binary-9models
+MFCC+PLP,Decision Tree,classical,180,24,1.51,0.6053592289719626,"{""max_depth"": 10, ""min_samples_leaf"": 5}",v3-binary-9models
+MFCC+PLP,Stacking,classical,180,24,59.53,0.7009090909090909,{},v3-binary-9models
+MFCC,CNN-LSTM,deep,39,24,170.92,0.6918090527577938,{},v3-binary-9models
+MFCC,CNN-BiLSTM-Attention,deep,39,24,137.11,0.6509057971014492,{},v3-binary-9models
+PLP,CNN-LSTM,deep,39,24,137.06,0.6888578088578088,{},v3-binary-9models
+PLP,CNN-BiLSTM-Attention,deep,39,24,173.72,0.6257407407407407,{},v3-binary-9models
+MFCC+PLP,CNN-LSTM,deep,78,24,100.33,0.6551689481195602,{},v3-binary-9models
+MFCC+PLP,CNN-BiLSTM-Attention,deep,78,24,136.78,0.6413308913308913,{},v3-binary-9models
+MFCC,TempoBoostNet,hybrid,39,24,592.95,0.5836829836829837,"{""architecture"": {""hidden_units"": 128, ""n_layers"": 2, ""dropout"": 0.6, ""inter_layer_dropout"": 0.3, ""l2_kernel"": 0.02, ""dense_units"": 32, ""auxiliary_units"": 16, ""xgboost_representation"": ""sum"", ""xgboost_auxiliary"": ""dense""}, ""xgboost"": {""n_estimators"": 500, ""max_depth"": 6, ""subsample"": 0.8, ""learning_rate"": 0.05, ""objective"": ""binary:logistic"", ""eval_metric"": ""logloss"", ""tree_method"": ""hist"", ""random_state"": 42, ""n_jobs"": -1}, ""best_epoch"": 9}",v3-binary-9models
+PLP,TempoBoostNet,hybrid,39,24,564.72,0.5669320359722836,"{""architecture"": {""hidden_units"": 128, ""n_layers"": 2, ""dropout"": 0.6, ""inter_layer_dropout"": 0.3, ""l2_kernel"": 0.02, ""dense_units"": 32, ""auxiliary_units"": 16, ""xgboost_representation"": ""sum"", ""xgboost_auxiliary"": ""dense""}, ""xgboost"": {""n_estimators"": 500, ""max_depth"": 6, ""subsample"": 0.8, ""learning_rate"": 0.05, ""objective"": ""binary:logistic"", ""eval_metric"": ""logloss"", ""tree_method"": ""hist"", ""random_state"": 42, ""n_jobs"": -1}, ""best_epoch"": 8}",v3-binary-9models
+MFCC+PLP,TempoBoostNet,hybrid,78,24,886.12,0.6225534140146421,"{""architecture"": {""hidden_units"": 128, ""n_layers"": 2, ""dropout"": 0.6, ""inter_layer_dropout"": 0.3, ""l2_kernel"": 0.02, ""dense_units"": 32, ""auxiliary_units"": 16, ""xgboost_representation"": ""sum"", ""xgboost_auxiliary"": ""dense""}, ""xgboost"": {""n_estimators"": 500, ""max_depth"": 6, ""subsample"": 0.8, ""learning_rate"": 0.05, ""objective"": ""binary:logistic"", ""eval_metric"": ""logloss"", ""tree_method"": ""hist"", ""random_state"": 42, ""n_jobs"": -1}, ""best_epoch"": 23}",v3-binary-9models
