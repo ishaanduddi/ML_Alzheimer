@@ -39,8 +39,17 @@ pd.set_option("display.width", 200)
 pd.set_option("display.max_columns", 30)
 
 
+def find_dataset_dir():
+    """The dataset folder next to this script, or else in the repository root one level up."""
+    for base in [PROJECT_ROOT, os.path.dirname(PROJECT_ROOT)]:
+        candidate = os.path.join(base, utils.DATASET_FOLDER_NAME)
+        if os.path.isdir(candidate):
+            return candidate
+    return None  # ProjectPaths.check_dataset() reports the expected location
+
+
 def setup(need_device=False):
-    paths = ProjectPaths(PROJECT_ROOT)
+    paths = ProjectPaths(PROJECT_ROOT, dataset_dir=find_dataset_dir())
     paths.check_dataset()
     paths.create_output_dirs()
     utils.set_seed(RANDOM_STATE)
